@@ -1,0 +1,1746 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"></head><body><title>StudyShark Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<!--
+  StudyShark web demo: a screen-for-screen copy of the iPad app for phones and laptops.
+  It mirrors these Swift files; change them together and republish to the same link:
+    App/StudySharkApp.swift (RootView)      -> run, practising, resume
+    Features/Home/*.swift                   -> home shell, units, setup, review, history, library, settings
+    Features/Practice/PracticeScreen.swift  -> practice header, question panel, tool rail, paper
+    Features/Practice/GridView.swift        -> paper, grid, desk, page breaks, help bands
+    Resources/*.json                        -> questions; StudySharkCore SampleMarking -> sample marks
+  Intentional differences: a finger or mouse writes (the app takes Apple Pencil only), question 4 opens
+  with sample working, and testing-only panels are left out. See docs/decisions/033-web-demo-parity.md.
+-->
+<style>
+:root {
+  --bg: #19191E; --panel: #232329; --control: #2D2D35; --text: #F4F2FA; --secondary: #A8A5B6;
+  --accent: #C4B2FF; --accent-text: #29203E; --accent-soft: #2E2840; --hero-top: #2B2540; --hero-bottom: #24222F;
+  --hero-edge: #4A3F72; --border: #2A2A31; --fix-text: #F0B36E; --right: #78B288; --fix: #DE9648;
+  --ink: #303443; --paper: #F9F8F4; --light: #FAFAFD; --light-text: #292733; --destructive: #F87171;
+  --first: #7E70B8; --help: #3A2F24; --line: #3C3B46; --swatch-ring: #A5A6AE; --gutter: 18px;
+  color-scheme: dark;
+}
+@media (min-width: 760px) { :root { --gutter: 28px; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--bg); color: var(--text); font: 15px/1.35 "Inter", -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; text-align: inherit; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; font-weight: inherit; font-size: inherit; }
+svg.ic { width: 1.1em; height: 1.1em; flex: none; }
+[hidden] { display: none !important; }
+
+/* Home shell (HomeShell.swift) */
+.topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; min-height: 68px; padding: env(safe-area-inset-top, 0px) max(var(--gutter), env(safe-area-inset-right, 0px)) 0 max(var(--gutter), env(safe-area-inset-left, 0px)); background: var(--bg); }
+.brand { display: inline-flex; align-items: center; gap: 5.7px; font-weight: 800; font-size: 16.34px; letter-spacing: -0.33px; min-height: 28px; white-space: nowrap; }
+.brand svg { width: 26px; height: 26px; flex: none; }
+.pill { font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 5px 10px; border-radius: 99px; white-space: nowrap; }
+.sq { width: 44px; height: 44px; border-radius: 12px; background: var(--control); display: grid; place-items: center; flex: none; color: var(--text); }
+.sq svg { width: 20px; height: 20px; }
+.menu-wrap { position: relative; }
+.menu { position: absolute; right: 0; top: 50px; z-index: 30; min-width: 220px; background: #2A2A31; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+.menu button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 46px; padding: 0 16px; font-size: 16px; }
+.menu button + button { border-top: 1px solid var(--line); }
+.menu button:hover { background: var(--control); }
+.menu svg { width: 19px; height: 19px; }
+#place { max-width: calc(940px + 2 * var(--gutter)); margin: 0 auto; padding: 4px max(var(--gutter), env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px)); }
+
+/* Shared pieces (HomeStyle.swift) */
+.vstack { display: flex; flex-direction: column; gap: 16px; }
+.hstack { display: flex; align-items: center; gap: 12px; }
+.grow { flex: 1; min-width: 0; }
+.t28 { font-size: 28px; font-weight: 400; letter-spacing: -0.5px; line-height: 1.15; }
+.sec { font-size: 20px; font-weight: 600; padding-top: 6px; }
+.eyebrow { font-size: 11px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+.cap { font-size: 12px; color: var(--secondary); }
+.sub { font-size: 13px; color: var(--secondary); }
+.body14 { font-size: 14px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 18px; width: 100%; text-align: left; }
+.card.hero { background: linear-gradient(135deg, var(--hero-top), var(--hero-bottom)); border-color: var(--hero-edge); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 18px; border-radius: 12px; background: var(--control); font-size: 15px; font-weight: 500; white-space: nowrap; color: var(--text); }
+.btn.primary { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.btn.compact { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.btn.block { width: 100%; }
+.btn:active:not(:disabled) { opacity: .85; transform: scale(.98); }
+.btn:disabled { opacity: .45; }
+.btn svg { width: 15px; height: 15px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 1.3; padding: 3px 8px; border-radius: 8px; background: var(--control); color: var(--secondary); white-space: nowrap; }
+.tag svg { width: 12px; height: 12px; }
+.tag.accent { color: var(--accent); } .tag.right { color: var(--right); } .tag.fix { color: var(--fix-text); }
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.row-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; width: 100%; text-align: left; }
+.tile { width: 36px; height: 36px; border-radius: 10px; background: var(--control); display: grid; place-items: center; color: var(--accent); flex: none; }
+.tile svg { width: 17px; height: 17px; }
+.row-title { font-size: 15px; font-weight: 500; }
+.row-detail { font-size: 12px; color: var(--secondary); margin-top: 3px; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.overview { display: grid; gap: 12px; }
+.overview-side { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; align-items: stretch; }
+@media (min-width: 720px) { .overview { grid-template-columns: minmax(0, 1fr) 280px; } .overview-side { grid-template-columns: 1fr; } }
+.stat-big { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.plan-n { color: var(--accent); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.journey { display: flex; flex-direction: column; gap: 8px; }
+.j-track { display: flex; align-items: center; gap: 6px; }
+.j-line { flex: 1; height: 2px; border-radius: 1px; background: var(--border); }
+.j-line.on { background: var(--accent); }
+.j-dot { flex: none; box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--border); color: var(--secondary); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.j-dot.on { background: var(--accent-soft); border: 2px solid var(--accent); color: var(--accent); }
+.j-dot.done { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.j-dot svg { width: 11px; height: 11px; }
+.j-labels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; font-size: 13px; color: var(--secondary); }
+.j-labels span { text-align: center; }
+.j-labels span:first-child { text-align: left; }
+.j-labels span:last-child { text-align: right; }
+.j-labels .on { color: var(--text); font-weight: 600; }
+.j-labels .done { color: var(--text); }
+.pair2 { display: grid; gap: 16px; }
+@media (min-width: 720px) { .pair2 { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } .pair2.hero-left { grid-template-columns: 320px minmax(0, 1fr); } }
+.roundbtn { width: 48px; height: 48px; border-radius: 50%; background: var(--control); display: grid; place-items: center; flex: none; }
+.roundbtn svg { width: 18px; height: 18px; }
+.roundbtn:disabled { opacity: .4; }
+.matpick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(45,45,53,.5); width: 100%; text-align: left; }
+.matpick .box { width: 20px; height: 20px; border-radius: 5px; border: 2px solid var(--secondary); display: grid; place-items: center; flex: none; }
+.matpick.on .box { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.matpick .box svg { width: 13px; height: 13px; }
+.bullet { width: 6px; height: 6px; border-radius: 50%; background: var(--fix-text); display: block; flex: none; }
+.divider { height: 1px; background: var(--control); display: block; }
+.planrow { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--control); font-size: 14px; }
+.planrow .d { width: 96px; flex: none; font-size: 13px; color: var(--secondary); }
+.planrow b { width: 30px; text-align: right; color: var(--accent); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.planrow.accent, .planrow.accent .d { color: var(--accent); font-weight: 600; }
+.stat { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.stat-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.spark { display: block; overflow: visible; }
+.trend { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--secondary); white-space: nowrap; }
+.trend.up { color: var(--right); } .trend.down { color: var(--fix-text); }
+.trend svg { width: 12px; height: 12px; }
+.bar { position: relative; height: 10px; border-radius: 99px; background: var(--control); overflow: hidden; }
+.bar > i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; }
+.barrow { display: grid; grid-template-columns: 100px 1fr 44px; gap: 10px; align-items: center; font-size: 13px; }
+.barrow > :first-child { color: var(--secondary); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.barrow > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.barrow.wide { grid-template-columns: 120px 1fr 44px; }
+.pair { display: grid; gap: 12px; }
+@media (min-width: 700px) { .pair { grid-template-columns: 1fr 1fr; align-items: start; } }
+.back { align-self: flex-start; }
+.search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--control); color: var(--secondary); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font-size: 15px; min-height: 44px; }
+.search input::placeholder { color: #77748A; }
+
+/* Units (HomeScreens.swift) */
+.unit-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.unit-card { display: flex; align-items: center; gap: 14px; }
+.unit-card .t { font-size: 17px; font-weight: 600; }
+.tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { min-height: 40px; padding: 0 16px; border-radius: 99px; background: var(--panel); border: 1px solid var(--border); color: var(--secondary); font-size: 14px; white-space: nowrap; }
+.tabs button.on { background: var(--accent-soft); border-color: var(--hero-edge); color: var(--accent); font-weight: 600; }
+.resume { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 12px; background: var(--accent); color: var(--accent-text); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.progress { height: 6px; border-radius: 99px; background: var(--control); position: relative; overflow: hidden; }
+.progress > i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 99px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--control); border: 1px solid var(--border); flex: none; }
+.plan-day { display: flex; gap: 12px; font-size: 14px; }
+.plan-day > :first-child { width: 104px; flex: none; font-size: 13px; color: var(--secondary); }
+
+/* Setup and review (SessionScreens.swift) */
+.choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; width: 100%; text-align: left; }
+.choice .tile { color: var(--secondary); }
+.choice.on { background: var(--accent-soft); border: 1.5px solid var(--hero-edge); }
+.choice.on .tile { color: var(--accent); }
+.choice .t { font-size: 15px; font-weight: 500; }
+.score { font-size: 52px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.why-btn { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 10px; background: var(--control); color: var(--secondary); font-size: 13px; }
+.why-text { padding: 12px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
+.step { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--control); }
+
+/* Materials, library and settings (ProgressScreens.swift, LibraryScreens.swift) */
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: #2A2A31; border-radius: 9px; padding: 2px; gap: 2px; }
+.seg button { min-height: 32px; border-radius: 7px; color: var(--text); font-size: 13px; font-weight: 500; text-align: center; }
+.seg button.on { background: #5A5A63; font-weight: 600; }
+.sources { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.source { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 88px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; font-size: 14px; font-weight: 500; }
+.source svg { width: 24px; height: 24px; color: var(--accent); }
+.prep-wrap { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.prep-wrap > .list { flex: 1 1 320px; }
+.prep-wrap > .ready { flex: 1 1 340px; max-width: 100%; }
+@media (min-width: 760px) { .prep-wrap > .ready { flex: 0 0 340px; } }
+.thumb { width: 34px; height: 44px; border-radius: 6px; background: var(--control); flex: none; }
+.spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--control); border-top-color: var(--accent); animation: spin 1s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.preview { background: #FAF8F3; color: #22202A; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.lib-match { background: var(--accent-soft); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.field > label, .field > span { font-size: 13px; color: var(--secondary); }
+.input, .select { min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--control); border: 0; color: var(--text); font-size: 15px; width: 100%; }
+.select-wrap { position: relative; }
+.select { appearance: none; -webkit-appearance: none; font-size: 14px; padding-right: 30px; }
+.select-wrap svg { position: absolute; right: 10px; top: 50%; width: 13px; height: 13px; transform: translateY(-50%); color: var(--secondary); pointer-events: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 36px; padding: 0 12px; border-radius: 99px; background: var(--panel); border: 1px solid var(--border); font-size: 13px; }
+.chip.on { background: var(--accent-soft); border-color: var(--hero-edge); color: var(--accent); }
+.fields2 { display: flex; gap: 12px; }
+.toggle { appearance: none; -webkit-appearance: none; width: 51px; height: 31px; border-radius: 99px; background: #39393D; position: relative; flex: none; cursor: pointer; margin: 0; transition: background .2s; }
+.toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.25); transition: transform .2s; }
+.toggle:checked { background: var(--accent); }
+.toggle:checked::after { transform: translateX(20px); }
+
+/* Practice (PracticeScreen.swift) */
+#practice { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); animation: fade .2s ease; }
+@keyframes fade { from { opacity: 0; } }
+.p-head { display: flex; align-items: center; gap: 20px; min-height: 72px; padding: 0 24px; flex: none; }
+.p-back { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; min-height: 44px; border-radius: 12px; background: var(--control); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.p-back svg { width: 14px; height: 14px; }
+.p-status { font-size: 12px; color: var(--secondary); white-space: nowrap; }
+.p-timer { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 99px; background: var(--control); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p-timer svg { width: 14px; height: 14px; }
+.p-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 0 16px 16px; }
+.p-body.wide { flex-direction: row; align-items: stretch; }
+.qpanel { background: var(--panel); border-radius: 20px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; flex: none; }
+.p-body.wide .qpanel { width: 300px; }
+.p-body:not(.wide) .qpanel { max-height: 244px; }
+.qscroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.qcontent { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.qfade { position: sticky; bottom: 0; height: 32px; margin-top: -32px; background: linear-gradient(rgba(35,35,41,0), var(--panel)); pointer-events: none; }
+.q-pos { font-size: 12px; font-weight: 600; color: var(--secondary); }
+.q-origin { font-size: 11px; color: var(--accent); }
+.q-title { font-size: 20px; letter-spacing: -0.6px; line-height: 1.2; }
+.p-body.wide .q-title { font-size: 24px; }
+.q-prompt { font-size: 15px; line-height: 1.55; white-space: pre-line; }
+.link { color: var(--accent); font-size: 13px; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
+.qcontrols { flex: none; display: flex; gap: 10px; }
+.qcontrols.wide { flex-direction: column; padding: 16px 24px; }
+.qcontrols.wide .row2 { display: flex; gap: 10px; }
+.qcontrols.wide .sbtn { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.15; text-align: center; padding: 4px 10px; }
+.qcontrols.narrow { align-items: center; flex-wrap: wrap; padding: 0 24px 8px; }
+.sbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--control); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.sbtn svg { width: 15px; height: 15px; }
+.sbtn:disabled { opacity: .4; }
+.ts-h { font-size: 22px; letter-spacing: -0.4px; }
+.ts-sec { display: flex; flex-direction: column; gap: 5px; }
+.ts-sec h3 { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+.helpcard { background: var(--help); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.helpcard .hl { display: flex; align-items: center; gap: 6px; color: var(--fix-text); font-size: 13px; font-weight: 600; }
+.helpcard .hl svg { width: 14px; height: 14px; }
+.paper-col { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.tools-row { display: flex; overflow-x: auto; scrollbar-width: none; flex: none; }
+.tools-row::-webkit-scrollbar { display: none; }
+.tools-row.left-hand .rail { margin-left: auto; }
+.rail { display: flex; gap: 8px; padding: 6px; background: var(--panel); border-radius: 16px; flex: none; }
+.rail.v { flex-direction: column; }
+.rbtn { width: 44px; height: 44px; border-radius: 12px; background: var(--control); display: grid; place-items: center; color: var(--text); flex: none; }
+.rbtn svg { width: 20px; height: 20px; }
+.rbtn.on { background: var(--accent); color: var(--accent-text); }
+.rbtn.plain { background: none; }
+.rbtn:disabled svg, .rbtn:disabled .swatch, .rbtn:disabled .mm { opacity: .35; }
+.swatch { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--swatch-ring); }
+.swatch.erasing { background: rgba(196,178,255,.3); border-color: rgba(196,178,255,.75); }
+.mm { font-size: 12px; font-weight: 600; }
+.paper { position: relative; flex: 1; min-height: 0; border-radius: 20px; overflow: hidden; background: var(--paper); touch-action: none; user-select: none; -webkit-user-select: none; }
+.paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rail-overlay { position: absolute; top: 64px; bottom: 16px; left: 12px; overflow-y: auto; scrollbar-width: none; }
+.rail-overlay.left-hand { left: auto; right: 12px; }
+.rail-overlay .rail { touch-action: pan-y; }
+.paper-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; color: rgba(48,52,67,.75); pointer-events: none; }
+.pz { position: absolute; bottom: 14px; left: 16px; right: 16px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.pz > * { pointer-events: auto; }
+.pz .grp { display: flex; gap: 2px; }
+.lbtn { min-width: 44px; height: 44px; border-radius: 12px; background: var(--light); color: var(--light-text); display: inline-grid; place-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.lbtn svg { width: 15px; height: 15px; }
+.lbtn:disabled svg { opacity: .35; }
+.lbtn.num { min-width: 66px; }
+.ltext { position: absolute; transform: translate(-50%, -50%); padding: 0 16px; min-height: 44px; border-radius: 12px; background: var(--light); color: var(--light-text); font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.08); white-space: nowrap; }
+.limit { position: absolute; transform: translate(-50%, -50%); font-size: 13px; color: rgba(41,39,51,.7); white-space: nowrap; }
+.clue-note { position: absolute; display: inline-flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; background: #FDECD6; border: 1px solid #DE9648; border-radius: 10px; color: #292733; font-size: 14px; font-weight: 600; line-height: 1.25; box-shadow: 0 1px 3px rgba(0,0,0,.08); transition: opacity .2s; }
+.clue-note > svg { width: 13px; height: 13px; color: #DE9648; flex: none; }
+.clue-note button { width: 28px; height: 28px; display: grid; place-items: center; color: rgba(41,39,51,.6); flex: none; }
+.clue-note button svg { width: 10px; height: 10px; }
+.clue-pin { position: absolute; width: 44px; height: 44px; display: grid; place-items: center; }
+.clue-pin::before { content: ""; position: absolute; width: 32px; height: 32px; border-radius: 50%; background: #FDECD6; border: 1px solid #DE9648; }
+.clue-pin svg { position: relative; width: 14px; height: 14px; color: #DE9648; }
+.selbar { position: absolute; display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--panel); border-radius: 14px; white-space: nowrap; transform: translate(-50%, -50%); }
+.selbar .count { font-size: 13px; color: var(--secondary); padding: 0 10px; }
+.dbtn { min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--control); font-size: 13px; color: var(--text); }
+.busy { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.55); display: grid; place-items: center; }
+.busy .box { background: var(--panel); border-radius: 18px; padding: 28px; display: grid; justify-items: center; gap: 12px; font-size: 16px; font-weight: 600; }
+
+/* Sheets, alerts, popovers */
+.scrim { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.45); animation: fade .2s ease; }
+.sheet { position: fixed; z-index: 71; left: 0; right: 0; bottom: 0; max-height: 92vh; background: var(--panel); border-radius: 12px 12px 0 0; display: flex; flex-direction: column; overflow: hidden; animation: up .25s ease; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.sheet.dark { background: var(--bg); }
+@keyframes up { from { transform: translateY(40px); opacity: 0; } }
+@media (min-width: 760px) { .sheet { left: 50%; bottom: auto; top: 50%; width: 560px; max-height: 84vh; transform: translate(-50%, -50%); border-radius: 12px; animation: fade .2s ease; } }
+.navbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,.06); flex: none; }
+.navbar h2 { font-size: 17px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navbar .done { justify-self: end; color: var(--accent); font-size: 17px; font-weight: 600; min-height: 44px; }
+.sheet-body { overflow: auto; padding: 24px; }
+.alert-scrim { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.45); display: grid; place-items: center; animation: fade .15s ease; }
+.alert { width: 270px; background: #2C2C30; border-radius: 14px; overflow: hidden; text-align: center; }
+.alert .body { padding: 20px 16px 18px; display: grid; gap: 4px; }
+.alert h2 { font-size: 17px; font-weight: 600; }
+.alert p { font-size: 13px; line-height: 1.35; }
+.alert .buttons { display: grid; border-top: 1px solid rgba(255,255,255,.14); }
+.alert .buttons.two { grid-template-columns: 1fr 1fr; }
+.alert .buttons button { min-height: 44px; color: var(--accent); font-size: 17px; text-align: center; }
+.alert .buttons button + button { border-top: 1px solid rgba(255,255,255,.14); }
+.alert .buttons.two button + button { border-top: 0; border-left: 1px solid rgba(255,255,255,.14); }
+.alert .buttons .cancel { font-weight: 600; }
+.alert .buttons .destructive { color: #FF6961; }
+.pop { position: fixed; z-index: 60; background: #2A2A31; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 40px rgba(0,0,0,.5); padding: 20px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; }
+.pop h2 { font-size: 17px; font-weight: 600; margin-bottom: 14px; }
+.swatches { display: flex; gap: 12px; }
+.swatches button { width: 44px; height: 44px; display: grid; place-items: center; }
+.swatches i { width: 30px; height: 30px; border-radius: 50%; display: block; }
+.swatches button.on i { box-shadow: 0 0 0 4px #2A2A31, 0 0 0 7px var(--accent); }
+.thick { display: flex; align-items: center; gap: 12px; }
+.thick .pv { width: 140px; height: 56px; display: grid; place-items: center; }
+.range { width: 100%; accent-color: var(--accent); margin: 14px 0 4px; }
+.pagerow { display: flex; align-items: center; gap: 12px; padding: 4px 0; width: 100%; }
+.pagerow canvas { width: 54px; height: 77px; border-radius: 6px; background: #fff; border: 2px solid transparent; }
+.pagerow.on canvas { border-color: var(--accent); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.panel h2 { font-size: 21px; letter-spacing: -0.5px; }
+.hand { min-width: 165px; min-height: 48px; padding: 0 16px; border-radius: 12px; background: var(--control); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
+.hand.on { background: var(--accent); color: var(--accent-text); }
+.hand svg { width: 13px; height: 13px; }
+.setting { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.divider { height: 1px; background: rgba(168,165,182,.2); }
+@media (max-width: 520px) {
+  .p-head { gap: 10px; padding: 0 12px; }
+  .p-head .brand span { display: none; }
+  .p-head:has(.p-timer) .p-status { display: none; }
+  .p-body { padding: 0 10px 10px; gap: 10px; }
+  .qcontent { padding: 18px; }
+  .qcontrols.narrow { padding: 0 14px 8px; gap: 8px; }
+  .p-body:not(.wide) .qpanel { max-height: 290px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="logo" viewBox="0 0 27.9094 28"><g><g><path d="M18.4448 10.7763C18.4658 10.7809 18.5288 10.7944 18.5707 10.8036C18.6126 10.8129 18.6544 10.8222 18.6962 10.8316C18.7379 10.8411 18.7796 10.8507 18.8212 10.8603C18.8628 10.87 18.9043 10.8798 18.9457 10.8897C18.9872 10.8996 19.0285 10.9097 19.0698 10.9198C19.1111 10.9299 19.1523 10.9402 19.1934 10.9505C19.2345 10.9609 19.2755 10.9714 19.3164 10.982C19.3574 10.9926 19.3982 11.0033 19.439 11.0141C19.4798 11.0249 19.5205 11.0358 19.561 11.0469C19.6016 11.0579 19.6422 11.0691 19.6826 11.0803C19.723 11.0916 19.7633 11.103 19.8035 11.1145C19.8438 11.126 19.8839 11.1376 19.924 11.1493C19.964 11.161 20.004 11.1728 20.0438 11.1847C20.0837 11.1966 20.1235 11.2087 20.1631 11.2208C20.2028 11.233 20.2424 11.2452 20.2818 11.2576C20.3213 11.27 20.3607 11.2824 20.4 11.295C20.4392 11.3076 20.4784 11.3203 20.5175 11.3331C20.5566 11.3459 20.5955 11.3588 20.6344 11.3718C20.6733 11.3848 20.712 11.398 20.7507 11.4112C20.7894 11.4244 20.8279 11.4377 20.8664 11.4512C20.9048 11.4646 20.9431 11.4782 20.9814 11.4918C21.0196 11.5055 21.0577 11.5192 21.0957 11.5331C21.1337 11.547 21.1717 11.5609 21.2094 11.575C21.2472 11.5891 21.3036 11.6104 21.3225 11.6175C21.3624 11.6328 21.3743 11.6612 21.3581 11.7028L21.3033 11.8428C21.2871 11.8844 21.2596 11.897 21.2207 11.8808C21.2024 11.8733 21.1476 11.8507 21.1108 11.8357C21.0741 11.8208 21.0372 11.806 21.0001 11.7913C20.9631 11.7766 20.926 11.762 20.8887 11.7475C20.8515 11.7331 20.8141 11.7187 20.7766 11.7045C20.7391 11.6902 20.7014 11.6761 20.6637 11.6621C20.6259 11.6481 20.5881 11.6342 20.5501 11.6204C20.5121 11.6066 20.474 11.5929 20.4358 11.5794C20.3976 11.5658 20.3593 11.5524 20.3209 11.5391C20.2824 11.5258 20.2439 11.5126 20.2052 11.4995C20.1666 11.4864 20.1278 11.4735 20.0889 11.4606C20.0501 11.4478 20.0111 11.4351 19.972 11.4225C19.9329 11.4099 19.8937 11.3974 19.8544 11.385C19.8151 11.3727 19.7757 11.3604 19.7362 11.3483C19.6967 11.3362 19.6571 11.3242 19.6174 11.3123C19.5777 11.3004 19.5379 11.2887 19.498 11.277C19.4581 11.2654 19.4181 11.2539 19.378 11.2425C19.3379 11.2311 19.2977 11.2198 19.2574 11.2087C19.2171 11.1976 19.1768 11.1865 19.1363 11.1756C19.0958 11.1647 19.0553 11.154 19.0146 11.1433C18.974 11.1327 18.9332 11.1222 18.8924 11.1118C18.8516 11.1014 18.8107 11.0911 18.7697 11.0809C18.7287 11.0708 18.6876 11.0608 18.6464 11.0509C18.6053 11.041 18.564 11.0312 18.5227 11.0215C18.4814 11.0119 18.4192 10.9977 18.3985 10.993C18.3574 10.9837 18.3414 10.9575 18.3505 10.9143L18.3688 10.8279C18.3779 10.7847 18.4032 10.7675 18.4448 10.7763Z" fill="#A18AFF"/><path d="M23.0021 12.3647C23.022 12.3751 23.0819 12.4061 23.1215 12.4271C23.1611 12.448 23.2004 12.4691 23.2396 12.4903C23.2788 12.5115 23.3178 12.5328 23.3566 12.5543C23.3954 12.5757 23.434 12.5973 23.4724 12.619C23.5108 12.6407 23.549 12.6626 23.587 12.6846C23.625 12.7066 23.6627 12.7287 23.7003 12.7509C23.7379 12.7732 23.7753 12.7955 23.8124 12.818C23.8496 12.8405 23.8866 12.8631 23.9233 12.8859C23.9601 12.9086 23.9966 12.9315 24.0329 12.9545C24.0692 12.9775 24.1054 13.0006 24.1413 13.0239C24.1772 13.0471 24.2128 13.0705 24.2483 13.094C24.2838 13.1175 24.319 13.1411 24.3541 13.1649C24.3891 13.1886 24.4239 13.2125 24.4585 13.2365C24.4931 13.2605 24.5275 13.2846 24.5616 13.3088C24.5958 13.333 24.6297 13.3574 24.6634 13.3819C24.6971 13.4064 24.7306 13.431 24.7638 13.4557C24.7971 13.4804 24.8301 13.5052 24.8629 13.5302C24.8957 13.5551 24.9283 13.5802 24.9606 13.6054C24.993 13.6306 25.0251 13.6559 25.0569 13.6813C25.0888 13.7068 25.1205 13.7323 25.1519 13.758C25.1833 13.7836 25.2144 13.8094 25.2454 13.8353C25.2763 13.8612 25.307 13.8872 25.3375 13.9134C25.3679 13.9395 25.3981 13.9657 25.4281 13.9921C25.4581 14.0185 25.5024 14.0583 25.5173 14.0715C25.5671 14.1169 25.5678 14.1648 25.5193 14.215L25.2948 14.4479C25.2463 14.4982 25.2002 14.5003 25.1566 14.454C25.1435 14.4405 25.1046 14.3999 25.0781 14.373C25.0517 14.346 25.025 14.3192 24.998 14.2924C24.971 14.2656 24.9437 14.2389 24.9162 14.2123C24.8886 14.1857 24.8608 14.1592 24.8327 14.1327C24.8046 14.1063 24.7762 14.0799 24.7476 14.0537C24.719 14.0274 24.6901 14.0012 24.6609 13.9752C24.6317 13.9491 24.6023 13.9231 24.5726 13.8973C24.5428 13.8714 24.5129 13.8456 24.4826 13.8199C24.4524 13.7942 24.4219 13.7686 24.3911 13.7432C24.3604 13.7177 24.3293 13.6923 24.298 13.667C24.2667 13.6417 24.2352 13.6166 24.2034 13.5915C24.1716 13.5664 24.1395 13.5415 24.1072 13.5166C24.0749 13.4918 24.0423 13.467 24.0095 13.4424C23.9767 13.4178 23.9436 13.3933 23.9103 13.3689C23.877 13.3445 23.8434 13.3202 23.8096 13.296C23.7757 13.2719 23.7417 13.2478 23.7074 13.2239C23.6731 13.1999 23.6385 13.1761 23.6037 13.1524C23.5689 13.1287 23.5339 13.1052 23.4986 13.0817C23.4633 13.0583 23.4278 13.0349 23.392 13.0118C23.3563 12.9886 23.3203 12.9655 23.284 12.9425C23.2478 12.9196 23.2114 12.8968 23.1747 12.8741C23.138 12.8514 23.1011 12.8288 23.0639 12.8064C23.0268 12.784 22.9894 12.7617 22.9518 12.7395C22.9142 12.7174 22.8572 12.6845 22.8383 12.6735C22.7826 12.6417 22.7707 12.5952 22.8027 12.534L22.8665 12.4115C22.8985 12.3503 22.9437 12.3347 23.0021 12.3647Z" fill="#A18AFF"/><path d="M26.6507 15.3028C26.6661 15.3239 26.713 15.3869 26.7434 15.4293C26.7737 15.4717 26.8036 15.5143 26.8328 15.5571C26.8622 15.5999 26.8909 15.6429 26.9191 15.6861C26.9473 15.7292 26.975 15.7726 27.0021 15.8162C27.0292 15.8598 27.0558 15.9036 27.0817 15.9476C27.1078 15.9915 27.1332 16.0357 27.1581 16.0801C27.183 16.1244 27.2073 16.169 27.231 16.2138C27.2548 16.2585 27.2779 16.3034 27.3005 16.3486C27.3231 16.3937 27.3451 16.439 27.3666 16.4845C27.388 16.53 27.4089 16.5757 27.4291 16.6216C27.4494 16.6675 27.469 16.7136 27.488 16.7598C27.5071 16.806 27.5256 16.8525 27.5434 16.8991C27.5613 16.9457 27.5785 16.9924 27.5951 17.0394C27.6118 17.0863 27.6278 17.1335 27.6431 17.1807C27.6585 17.228 27.6733 17.2755 27.6874 17.3231C27.7016 17.3707 27.715 17.4185 27.7279 17.4664C27.7407 17.5144 27.753 17.5624 27.7645 17.6107C27.7761 17.6589 27.787 17.7073 27.7972 17.7558C27.8075 17.8043 27.8171 17.853 27.826 17.9018C27.835 17.9506 27.8433 17.9995 27.8508 18.0486C27.8584 18.0976 27.8654 18.1468 27.8716 18.1961C27.8779 18.2454 27.8834 18.2948 27.8883 18.3443C27.8932 18.3938 27.8974 18.4434 27.9009 18.4931C27.9044 18.5428 27.9079 18.6176 27.9093 18.6425C27.9124 18.7785 27.847 18.8424 27.713 18.8344L26.9927 18.7909C26.8587 18.7829 26.798 18.7254 26.8109 18.6187C26.8126 18.599 26.8184 18.5399 26.8213 18.5003C26.8242 18.4608 26.8266 18.4211 26.8284 18.3814C26.8303 18.3417 26.8316 18.3019 26.8323 18.262C26.8331 18.2221 26.8333 18.1821 26.8329 18.1421C26.8326 18.102 26.8316 18.0618 26.8301 18.0216C26.8287 17.9814 26.8266 17.9411 26.824 17.9007C26.8214 17.8603 26.8182 17.8198 26.8144 17.7793C26.8107 17.7387 26.8064 17.6981 26.8014 17.6574C26.7965 17.6167 26.791 17.576 26.7849 17.5352C26.7788 17.4944 26.7722 17.4535 26.7649 17.4126C26.7576 17.3716 26.7498 17.3306 26.7413 17.2896C26.7329 17.2485 26.7238 17.2075 26.7142 17.1663C26.7045 17.1252 26.6943 17.084 26.6834 17.0428C26.6726 17.0016 26.6611 16.9604 26.649 16.9191C26.637 16.8778 26.6243 16.8366 26.611 16.7953C26.5977 16.7539 26.5838 16.7126 26.5693 16.6713C26.5547 16.63 26.5396 16.5886 26.5239 16.5473C26.5081 16.5059 26.4917 16.4646 26.4748 16.4233C26.4578 16.382 26.4402 16.3406 26.422 16.2994C26.4037 16.2581 26.3849 16.2168 26.3654 16.1755C26.346 16.1343 26.3259 16.0931 26.3052 16.0519C26.2845 16.0107 26.2632 15.9696 26.2413 15.9285C26.2194 15.8874 26.1968 15.8464 26.1737 15.8055C26.1505 15.7645 26.1142 15.7032 26.1023 15.6827C26.0421 15.585 26.0643 15.4978 26.169 15.4211L26.3783 15.2677C26.483 15.191 26.5737 15.2027 26.6507 15.3028Z" fill="#A18AFF"/><path d="M27.6872 20.4735C27.6794 20.4993 27.6571 20.5769 27.641 20.6286C27.6249 20.6802 27.6081 20.7319 27.5905 20.7834C27.573 20.8349 27.5547 20.8864 27.5358 20.9378C27.5169 20.9892 27.4972 21.0405 27.4768 21.0917C27.4565 21.143 27.4354 21.1941 27.4136 21.2451C27.3919 21.2962 27.3694 21.3471 27.3462 21.398C27.3231 21.4488 27.2992 21.4995 27.2746 21.5501C27.2501 21.6008 27.2248 21.6512 27.1989 21.7016C27.173 21.7519 27.1463 21.8022 27.119 21.8522C27.0917 21.9023 27.0637 21.9523 27.035 22.002C27.0063 22.0518 26.9769 22.1015 26.9469 22.1509C26.9169 22.2004 26.8861 22.2497 26.8547 22.2988C26.8233 22.348 26.7913 22.3969 26.7585 22.4457C26.7258 22.4945 26.6924 22.5431 26.6583 22.5914C26.6243 22.6398 26.5896 22.688 26.5542 22.736C26.5188 22.784 26.4828 22.8318 26.4461 22.8794C26.4095 22.927 26.3721 22.9743 26.3341 23.0214C26.2962 23.0686 26.2576 23.1155 26.2183 23.1621C26.1791 23.2088 26.1392 23.2553 26.0986 23.3014C26.0581 23.3477 26.017 23.3936 25.9752 23.4393C25.9335 23.485 25.8911 23.5304 25.848 23.5756C25.805 23.6208 25.7614 23.6657 25.7172 23.7103C25.6729 23.755 25.6281 23.7993 25.5826 23.8434C25.5372 23.8875 25.4675 23.9528 25.4445 23.9747C25.2787 24.1241 25.1218 24.1026 24.9738 23.91L24.2391 22.9543C24.091 22.7617 24.0918 22.6113 24.2418 22.5037C24.2627 22.488 24.326 22.441 24.3673 22.4094C24.4087 22.3779 24.4496 22.3461 24.49 22.3142C24.5305 22.2824 24.5704 22.2503 24.6099 22.2181C24.6494 22.186 24.6884 22.1536 24.7268 22.1211C24.7654 22.0887 24.8034 22.056 24.8409 22.0232C24.8785 21.9905 24.9155 21.9576 24.9521 21.9245C24.9887 21.8914 25.0247 21.8582 25.0603 21.8248C25.0959 21.7915 25.1309 21.758 25.1655 21.7243C25.2001 21.6907 25.2342 21.6569 25.2677 21.6229C25.3013 21.589 25.3343 21.5549 25.3669 21.5207C25.3995 21.4865 25.4315 21.4522 25.463 21.4177C25.4946 21.3832 25.5256 21.3485 25.556 21.3138C25.5866 21.279 25.6166 21.2441 25.646 21.2091C25.6755 21.174 25.7044 21.1389 25.7328 21.1035C25.7613 21.0682 25.7892 21.0328 25.8165 20.9972C25.8439 20.9616 25.8708 20.9259 25.897 20.8901C25.9234 20.8543 25.9492 20.8183 25.9744 20.7822C25.9997 20.7461 26.0244 20.7099 26.0485 20.6735C26.0727 20.6371 26.0964 20.6007 26.1195 20.564C26.1426 20.5274 26.1651 20.4907 26.1871 20.4538C26.2092 20.417 26.2307 20.38 26.2516 20.3429C26.2725 20.3057 26.2929 20.2685 26.3127 20.2311C26.3326 20.1938 26.3519 20.1563 26.3706 20.1187C26.3893 20.0811 26.416 20.0244 26.4251 20.0055C26.4969 19.8381 26.6434 19.788 26.8639 19.8551L27.4429 20.0313C27.6634 20.0984 27.7445 20.2457 27.6872 20.4735Z" fill="#A18AFF"/><path d="M24.1257 25.0341C24.1003 25.0516 24.0244 25.1045 23.9732 25.1392C23.9219 25.1741 23.8703 25.2087 23.8182 25.243C23.7662 25.2774 23.7138 25.3115 23.6609 25.3453C23.6081 25.3792 23.5549 25.4128 23.5013 25.4462C23.4477 25.4796 23.3937 25.5127 23.3394 25.5455C23.285 25.5784 23.2303 25.6109 23.1751 25.6432C23.12 25.6756 23.0645 25.7076 23.0087 25.7394C22.9528 25.7712 22.8966 25.8027 22.84 25.8339C22.7834 25.8652 22.7265 25.8962 22.6692 25.9268C22.6119 25.9575 22.5542 25.9879 22.4962 26.018C22.4381 26.0481 22.3798 26.0779 22.321 26.1074C22.2623 26.1369 22.2033 26.1662 22.1438 26.195C22.0845 26.224 22.0247 26.2526 21.9646 26.2809C21.9045 26.3092 21.8441 26.3372 21.7834 26.3649C21.7226 26.3926 21.6616 26.4199 21.6002 26.447C21.5388 26.474 21.4771 26.5007 21.415 26.5271C21.353 26.5535 21.2907 26.5796 21.228 26.6053C21.1654 26.631 21.1024 26.6564 21.0392 26.6815C20.9759 26.7065 20.9124 26.7312 20.8485 26.7556C20.7847 26.78 20.7205 26.804 20.6561 26.8276C20.5917 26.8513 20.5269 26.8746 20.4619 26.8975C20.397 26.9205 20.3317 26.943 20.2661 26.9652C20.2006 26.9875 20.1348 27.0093 20.0687 27.0308C20.0026 27.0522 19.9029 27.0835 19.8697 27.094C19.6622 27.1563 19.5264 27.0634 19.4624 26.8151L19.0277 25.1296C18.9636 24.8814 19.0242 24.7344 19.2095 24.6895C19.2391 24.6819 19.3283 24.6596 19.3874 24.6443C19.4465 24.629 19.5054 24.6136 19.564 24.5979C19.6227 24.5822 19.6811 24.5664 19.7393 24.5503C19.7976 24.5343 19.8556 24.518 19.9133 24.5015C19.9711 24.4851 20.0286 24.4684 20.0859 24.4515C20.1432 24.4347 20.2003 24.4176 20.2571 24.4003C20.3139 24.383 20.3705 24.3656 20.4268 24.3478C20.4832 24.3302 20.5393 24.3123 20.5951 24.2942C20.6509 24.2761 20.7065 24.2578 20.7618 24.2392C20.8171 24.2207 20.8721 24.202 20.9269 24.183C20.9816 24.1641 21.0361 24.1449 21.0903 24.1256C21.1446 24.1062 21.1985 24.0866 21.2521 24.0668C21.3058 24.0471 21.3592 24.0271 21.4122 24.0068C21.4653 23.9866 21.5181 23.9662 21.5706 23.9455C21.6231 23.9249 21.6753 23.9041 21.7271 23.883C21.779 23.8619 21.8306 23.8406 21.8818 23.8191C21.9331 23.7977 21.9841 23.7759 22.0347 23.754C22.0853 23.7321 22.1356 23.71 22.1856 23.6876C22.2356 23.6653 22.2852 23.6427 22.3345 23.6199C22.3838 23.5971 22.4328 23.5741 22.4814 23.5509C22.5301 23.5277 22.5784 23.5043 22.6263 23.4807C22.6742 23.4571 22.7218 23.4332 22.7691 23.4092C22.8163 23.3851 22.8632 23.3609 22.9097 23.3364C22.9562 23.3119 23.025 23.2747 23.0481 23.2624C23.2132 23.1698 23.3619 23.2263 23.494 23.4316L24.2006 24.5299C24.3327 24.7352 24.3076 24.9031 24.1257 25.0341Z" fill="#A18AFF"/><path d="M18.0667 27.5568C18.0225 27.5656 17.8903 27.5928 17.8017 27.6099C17.7132 27.6271 17.6243 27.6437 17.5353 27.6596C17.4462 27.6757 17.3569 27.6912 17.2674 27.706C17.1779 27.721 17.0882 27.7354 16.9983 27.7491C16.9083 27.7629 16.8182 27.7762 16.7279 27.7888C16.6376 27.8015 16.5471 27.8136 16.4564 27.8251C16.3658 27.8367 16.2749 27.8476 16.1839 27.858C16.0929 27.8684 16.0018 27.8783 15.9105 27.8875C15.8193 27.8968 15.7278 27.9055 15.6363 27.9136C15.5448 27.9218 15.4531 27.9293 15.3614 27.9363C15.2696 27.9433 15.1778 27.9497 15.0858 27.9555C14.9939 27.9614 14.9019 27.9666 14.8098 27.9713C14.7177 27.976 14.6255 27.9801 14.5333 27.9836C14.4411 27.9872 14.3489 27.9902 14.2566 27.9926C14.1643 27.995 14.0719 27.9968 13.9796 27.998C13.8872 27.9993 13.7949 28 13.7025 28C13.6101 28.0001 13.5177 27.9994 13.4254 27.9979C13.3331 27.9964 13.2407 27.9942 13.1484 27.9912C13.0562 27.9882 12.9639 27.9845 12.8717 27.9801C12.7796 27.9757 12.6875 27.9707 12.5954 27.965C12.5034 27.9594 12.4114 27.9532 12.3196 27.9463C12.2277 27.9395 12.136 27.9322 12.0443 27.9243C11.9527 27.9165 11.8611 27.9082 11.7697 27.8993C11.6783 27.8906 11.5414 27.8762 11.4957 27.8717C11.2812 27.8478 11.1867 27.7108 11.2123 27.4596L11.3976 25.6465C11.4232 25.3953 11.5321 25.278 11.7244 25.2942C11.7653 25.2971 11.8879 25.306 11.9699 25.311C12.0519 25.316 12.134 25.3205 12.2161 25.3244C12.2983 25.3284 12.3805 25.3319 12.4628 25.3348C12.5451 25.3379 12.6275 25.3405 12.7099 25.3426C12.7923 25.3448 12.8748 25.3466 12.9573 25.348C13.0397 25.3495 13.1223 25.3507 13.2048 25.3514C13.2873 25.3524 13.3699 25.353 13.4525 25.3532C13.535 25.3537 13.6176 25.3538 13.7002 25.3537C13.7827 25.3536 13.8653 25.3531 13.9479 25.3522C14.0304 25.3513 14.1129 25.35 14.1954 25.3482C14.2779 25.3465 14.3604 25.3443 14.4428 25.3416C14.5253 25.3391 14.6076 25.336 14.6899 25.3325C14.7723 25.3291 14.8545 25.3252 14.9367 25.3209C15.0189 25.3167 15.101 25.3119 15.183 25.3068C15.265 25.3017 15.3469 25.2961 15.4287 25.2901C15.5105 25.2841 15.5922 25.2777 15.6737 25.2709C15.7553 25.2641 15.8367 25.2569 15.918 25.2492C15.9993 25.2416 16.0805 25.2335 16.1615 25.225C16.2425 25.2165 16.3234 25.2076 16.4041 25.1983C16.4848 25.189 16.5653 25.1793 16.6456 25.1691C16.726 25.159 16.8061 25.1485 16.8861 25.1375C16.966 25.1266 17.0458 25.1152 17.1253 25.1034C17.2049 25.0917 17.2842 25.0795 17.3633 25.0669C17.4424 25.0543 17.5605 25.0343 17.5999 25.0279C17.7894 24.9942 17.9092 25.1033 17.9594 25.3549L18.3097 27.1109C18.3598 27.3625 18.2788 27.511 18.0667 27.5568Z" fill="#A18AFF"/><path d="M9.62922 27.5827C9.59058 27.5741 9.47445 27.5491 9.3974 27.5315C9.32037 27.514 9.24356 27.4959 9.167 27.4774C9.09046 27.4588 9.01414 27.4398 8.93809 27.4203C8.86205 27.4008 8.78625 27.3808 8.71073 27.3604C8.63522 27.3399 8.55995 27.319 8.48497 27.2977C8.41001 27.2763 8.3353 27.2545 8.26089 27.2323C8.18649 27.2101 8.11236 27.1875 8.03854 27.1644C7.96472 27.1413 7.89119 27.1178 7.81796 27.0939C7.74475 27.0701 7.67182 27.0458 7.59922 27.0211C7.52662 26.9964 7.45432 26.9714 7.38235 26.9459C7.31038 26.9205 7.23872 26.8947 7.1674 26.8685C7.09608 26.8423 7.02507 26.8158 6.95441 26.7889C6.88375 26.762 6.81341 26.7348 6.74343 26.7072C6.67344 26.6797 6.60378 26.6518 6.53448 26.6236C6.46518 26.5954 6.39621 26.5669 6.3276 26.538C6.25899 26.5092 6.19072 26.4801 6.12282 26.4506C6.05492 26.4212 5.98736 26.3914 5.92018 26.3614C5.85298 26.3314 5.78614 26.3011 5.71968 26.2705C5.65321 26.2399 5.58709 26.2091 5.52136 26.1779C5.45562 26.1469 5.39023 26.1155 5.32524 26.0838C5.26023 26.0523 5.19558 26.0204 5.13134 25.9882C5.06706 25.9561 5.00316 25.9238 4.93966 25.8912C4.87612 25.8586 4.81297 25.8258 4.75022 25.7927C4.68744 25.7597 4.59427 25.7095 4.56304 25.6929C4.37068 25.5867 4.32304 25.4373 4.4205 25.2437L4.99024 24.1124C5.0877 23.9188 5.22393 23.862 5.39919 23.9412C5.4277 23.9534 5.51288 23.9903 5.57036 24.0143C5.62786 24.0382 5.68579 24.0618 5.74412 24.0851C5.80246 24.1083 5.86122 24.1311 5.92037 24.1536C5.97953 24.176 6.03909 24.1981 6.09902 24.2198C6.15896 24.2415 6.21929 24.2628 6.27998 24.2838C6.34068 24.3048 6.40175 24.3253 6.46317 24.3456C6.52459 24.3658 6.58638 24.3856 6.64849 24.4051C6.71061 24.4246 6.77308 24.4437 6.83587 24.4625C6.89865 24.4812 6.96177 24.4996 7.0252 24.5176C7.08862 24.5357 7.15237 24.5534 7.21641 24.5707C7.28044 24.588 7.34479 24.605 7.40942 24.6216C7.47403 24.6383 7.53895 24.6546 7.60414 24.6706C7.66931 24.6865 7.73478 24.7022 7.8005 24.7174C7.8662 24.7328 7.93218 24.7477 7.99842 24.7624C8.06462 24.777 8.1311 24.7914 8.19782 24.8054C8.2645 24.8194 8.33145 24.8331 8.39862 24.8465C8.46576 24.8599 8.53315 24.873 8.60076 24.8858C8.66834 24.8987 8.73615 24.9112 8.80417 24.9234C8.87216 24.9356 8.94037 24.9476 9.00878 24.9592C9.07715 24.9709 9.14574 24.9823 9.21452 24.9934C9.28326 25.0046 9.3522 25.0155 9.42132 25.026C9.49041 25.0367 9.55969 25.0471 9.62914 25.0571C9.69855 25.0673 9.76815 25.0772 9.8379 25.0868C9.90762 25.0965 10.0126 25.1102 10.0476 25.115C10.2383 25.1389 10.3144 25.2747 10.2761 25.5217L10.0036 27.2766C9.96531 27.5236 9.84047 27.6256 9.62922 27.5827Z" fill="#A18AFF"/><path d="M3.11505 24.7617C3.09315 24.7444 3.02719 24.6926 2.98387 24.6577C2.94061 24.6228 2.89774 24.5876 2.85529 24.5522C2.8129 24.5168 2.7709 24.4811 2.72932 24.4453C2.68779 24.4094 2.64666 24.3733 2.60595 24.337C2.56528 24.3007 2.52501 24.2642 2.48516 24.2275C2.44536 24.1908 2.40595 24.1539 2.36696 24.1169C2.32801 24.0798 2.28946 24.0426 2.25132 24.0052C2.21322 23.9679 2.17552 23.9303 2.13822 23.8927C2.10097 23.855 2.06412 23.8172 2.02767 23.7792C1.99125 23.7413 1.95523 23.7032 1.91962 23.665C1.88403 23.6268 1.84884 23.5885 1.81406 23.5501C1.7793 23.5117 1.74493 23.4731 1.71096 23.4345C1.67701 23.3959 1.64346 23.3572 1.6103 23.3184C1.57716 23.2797 1.54441 23.2408 1.51205 23.2018C1.47971 23.1629 1.44775 23.1239 1.41618 23.0848C1.38462 23.0458 1.35344 23.0067 1.32265 22.9675C1.29187 22.9283 1.26146 22.8891 1.23144 22.8498C1.20142 22.8105 1.17178 22.7712 1.14251 22.7318C1.11324 22.6924 1.08435 22.653 1.05582 22.6136C1.0273 22.5742 0.999138 22.5347 0.971347 22.4952C0.943552 22.4557 0.916116 22.4162 0.889046 22.3766C0.861967 22.3371 0.835244 22.2975 0.808883 22.2579C0.782508 22.2183 0.756485 22.1787 0.730821 22.1391C0.705139 22.0995 0.667505 22.0399 0.654825 22.0201C0.538278 21.8284 0.544658 21.6897 0.674503 21.6037L1.14287 21.2934C1.27271 21.2073 1.39506 21.2412 1.51232 21.3931C1.52518 21.4087 1.56362 21.4552 1.58992 21.486C1.61634 21.5167 1.64319 21.5472 1.67047 21.5776C1.69786 21.6079 1.72567 21.6381 1.7539 21.668C1.78224 21.6979 1.81099 21.7276 1.84015 21.7572C1.86941 21.7866 1.89908 21.8159 1.92915 21.845C1.9593 21.8741 1.98986 21.9029 2.02082 21.9316C2.05185 21.9602 2.08327 21.9886 2.11509 22.0169C2.14697 22.0451 2.17924 22.0731 2.2119 22.1009C2.2446 22.1286 2.27769 22.1562 2.31116 22.1836C2.34467 22.2109 2.37856 22.2381 2.41282 22.2651C2.44711 22.292 2.48177 22.3187 2.51679 22.3452C2.55183 22.3717 2.58724 22.398 2.62301 22.4242C2.65879 22.4503 2.69492 22.4762 2.7314 22.5019C2.76789 22.5276 2.80473 22.5531 2.84191 22.5785C2.87909 22.6038 2.9166 22.6289 2.95445 22.6539C2.9923 22.6788 3.03047 22.7036 3.06897 22.7282C3.10746 22.7527 3.14627 22.7771 3.1854 22.8014C3.22451 22.8256 3.26393 22.8497 3.30367 22.8736C3.34338 22.8975 3.3834 22.9213 3.42372 22.9449C3.46401 22.9685 3.50461 22.992 3.54549 23.0153C3.58635 23.0386 3.62749 23.0618 3.66893 23.0848C3.71032 23.1078 3.752 23.1308 3.79396 23.1536C3.83588 23.1764 3.87808 23.199 3.92055 23.2216C3.96297 23.2442 4.02731 23.2777 4.04862 23.289C4.21758 23.3751 4.24733 23.5092 4.13855 23.6905L3.54071 24.6871C3.43193 24.8684 3.28984 24.8935 3.11505 24.7617Z" fill="#A18AFF"/></g><path d="M0 19.9353C1.72179 12.9011 8.13068 4.98763 15.8787 1.47053C17.9831 0.493558 19.9919 -0.288019 20.5658 0.10277C20.9485 0.493558 20.0876 1.37283 19.418 2.05671C16.644 5.08532 13.87 8.70012 13.0091 10.9472C12.4352 12.3149 12.8178 13.0965 13.4874 13.9758C14.0613 14.9527 13.296 15.0504 12.3395 14.9527C8.03502 14.7573 3.8262 16.6136 0 19.9353Z" fill="#A18AFF"/></g></symbol>
+    <symbol id="t-pen" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.8335 17.4991H17.5007M17.6457 5.67625C18.0863 5.23578 18.3339 4.63832 18.334 4.01532C18.3341 3.39232 18.0866 2.79481 17.6461 2.35422C17.2056 1.91364 16.6081 1.66608 15.985 1.666C15.3619 1.66592 14.7644 1.91333 14.3237 2.35381L3.20108 13.4778C3.00758 13.6707 2.86448 13.9082 2.78438 14.1694L1.68345 17.796C1.66191 17.8681 1.66028 17.9447 1.67874 18.0176C1.6972 18.0905 1.73505 18.1571 1.78829 18.2102C1.84152 18.2633 1.90815 18.3011 1.98111 18.3194C2.05406 18.3378 2.13062 18.336 2.20266 18.3144L5.83048 17.2144C6.09148 17.135 6.32901 16.9928 6.52221 16.8002L17.6457 5.67625Z"/></symbol>
+    <symbol id="t-eraser" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M17.499 17.5001H10.694M10.694 17.5001H6.66564C6.44589 17.5006 6.22821 17.4576 6.02513 17.3737C5.82204 17.2897 5.63756 17.1664 5.48231 17.0109L2.15398 13.6784C1.84153 13.3658 1.666 12.942 1.666 12.5001C1.666 12.0581 1.84153 11.6343 2.15398 11.3217L10.4873 2.98839C10.6421 2.83356 10.8258 2.71073 11.0281 2.62693C11.2304 2.54313 11.4471 2.5 11.6661 2.5C11.885 2.5 12.1018 2.54313 12.304 2.62693C12.5063 2.71073 12.69 2.83356 12.8448 2.98839L17.844 7.98839C18.1564 8.30094 18.332 8.72479 18.332 9.16673C18.332 9.60867 18.1564 10.0325 17.844 10.3451L10.694 17.5001ZM4.23436 9.24154L11.591 16.5982"/></symbol>
+    <symbol id="t-lasso" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.75 11.667A5.667 5.667 0 0 1 1.667 8.333C1.667 4.667 5.417 1.667 10 1.667S18.333 4.667 18.333 8.333S14.583 15 10 15A10 10 0 0 1 5.833 14.167"/><path d="M4.167 15A1.667 1.667 0 1 0 4.167 11.667A1.667 1.667 0 0 0 4.167 15Z"/><path d="M5.833 18.333A4.167 4.167 0 0 1 4.167 15"/></symbol>
+    <symbol id="t-highlighter" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7.50025 9.16675L2.5 14.1662V16.666H10.0004L12.5005 14.1662M18.334 10L14.5005 13.833C14.1889 14.1383 13.77 14.3093 13.3337 14.3093C12.8975 14.3093 12.4786 14.1383 12.167 13.833L7.83347 9.50005C7.52808 9.18853 7.35702 8.76971 7.35702 8.3335C7.35702 7.89729 7.52808 7.47847 7.83347 7.16695L11.667 3.334"/></symbol>
+    <symbol id="t-ruler" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 13.5L13.5 2.5L17.5 6.5L6.5 17.5Z" stroke-linejoin="round"/><path d="M5.25 10.75L6.85 12.35M7.45 8.55L8.45 9.55M9.65 6.35L11.25 7.95M11.85 4.15L12.85 5.15" stroke-linecap="round"/></symbol>
+    <symbol id="t-undo" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7.50025 3.334L3.334 7.50025L7.50025 11.6665M3.334 7.50025H12.0831C12.685 7.50025 13.2809 7.61879 13.8369 7.8491C14.3929 8.07941 14.8981 8.41698 15.3237 8.84254C15.7493 9.2681 16.0868 9.77331 16.3171 10.3293C16.5475 10.8854 16.666 11.4813 16.666 12.0831C16.666 12.685 16.5475 13.2809 16.3171 13.8369C16.0868 14.3929 15.7493 14.8981 15.3237 15.3237C14.8981 15.7493 14.3929 16.0868 13.8369 16.3171C13.2809 16.5475 12.685 16.666 12.0831 16.666H9.16675"/></symbol>
+    <symbol id="t-redo" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12.4997 3.334L16.666 7.50025L12.4997 11.6665M16.666 7.50025H7.91687C6.70142 7.50025 5.53575 7.98309 4.67629 8.84254C3.81684 9.702 3.334 10.8677 3.334 12.0831C3.334 12.685 3.45254 13.2809 3.68285 13.8369C3.91316 14.3929 4.25073 14.8981 4.67629 15.3237C5.53575 16.1832 6.70142 16.666 7.91687 16.666H10.8333"/></symbol>
+    <symbol id="t-settings" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11.6665 14.1662H4.16725M11.6665 14.1662C11.6665 15.5468 12.7857 16.666 14.1662 16.666C15.5468 16.666 16.666 15.5468 16.666 14.1662C16.666 12.7857 15.5468 11.6665 14.1662 11.6665C12.7857 11.6665 11.6665 12.7857 11.6665 14.1662ZM15.8327 5.83375H8.3335M8.3335 5.83375C8.3335 7.21432 7.21432 8.3335 5.83375 8.3335C4.45318 8.3335 3.334 7.21432 3.334 5.83375C3.334 4.45318 4.45318 3.334 5.83375 3.334C7.21432 3.334 8.3335 4.45318 8.3335 5.83375Z"/></symbol>
+    <symbol id="s-chev-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="s-chev-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="s-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="s-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></symbol>
+    <symbol id="s-docplain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+    <symbol id="l-onMyOwn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l11-11 3 3-11 11H4z"/><path d="M13 8l3 3"/><path d="M13 21h8"/></symbol>
+    <symbol id="l-showWhere" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l-5 5v4h5l2-2"/><path d="M8.5 10.5L15 4l5 5-6.5 6.5z"/><path d="M8.5 10.5l5 5"/></symbol>
+    <symbol id="l-clue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.8.7-1 1.4-1 2H9c0-.6-.2-1.3-1-2z"/></symbol>
+    <symbol id="l-workings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5l1.5-1v4"/><path d="M3.5 11.2c.3-.8 2.5-.9 2.5.4 0 1-2.5 1.6-2.5 2.6H6"/><path d="M3.6 16.4c.6-.7 2.4-.6 2.4.5 0 .6-.5.8-1.1.8.6 0 1.2.3 1.2 1 0 1.2-2 1.2-2.6.5"/></symbol>
+    <symbol id="s-flag-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h14v9H5"/><path d="M9.7 4v4.5H5M14.3 4v4.5h4.7M9.7 8.5h4.6V13"/></symbol>
+    <symbol id="s-scope" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+    <symbol id="s-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 13A8 8 0 1 0 6 6.6"/><path d="M3 4v4h4"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="s-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="s-books" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="m16 5 3.5-1 2.5 15-3.5 1z"/></symbol>
+    <symbol id="s-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+    <symbol id="s-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V4h12l-2 4 2 4H5"/></symbol>
+    <symbol id="s-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M8.5 10H6v11h12V10h-2.5"/></symbol>
+    <symbol id="s-check-fill" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="#232329" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="s-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></symbol>
+    <symbol id="s-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+    <symbol id="s-photo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="7" width="15" height="12" rx="2"/><path d="M3 15V6a2 2 0 0 1 2-2h11"/><circle cx="11" cy="11" r="1.5"/><path d="m21 16-4-4-7 7"/></symbol>
+    <symbol id="s-viewfinder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8.5 7.5h5l2 2v7h-7z"/></symbol>
+    <symbol id="s-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+    <symbol id="s-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="4" width="11" height="15" rx="2"/><path d="M8 4V3h5v1M8 9h5M8 13h5"/><path d="M19 8v12a1 1 0 0 1-1 1H9"/></symbol>
+    <symbol id="s-bubble" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+    <symbol id="s-arrows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+    <symbol id="s-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+    <symbol id="s-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 9v8H9"/></symbol>
+    <symbol id="s-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></symbol>
+    <symbol id="s-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8 14a6 6 0 1 1 8 0c-.8.7-1 1.4-1 2H9c0-.6-.2-1.3-1-2z" fill="currentColor"/></symbol>
+    <symbol id="s-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="s-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+    <symbol id="s-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/></symbol>
+    <symbol id="s-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.3"/></symbol>
+    <symbol id="s-folder-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" style="width:30px;height:30px"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 10.5v5M9.5 13h5"/></symbol>
+    <symbol id="s-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/></symbol>
+    <symbol id="s-updown"viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9 4-4 4 4M8 15l4 4 4-4"/></symbol>
+  </defs>
+</svg>
+
+<div id="home">
+  <header class="topbar">
+    <button class="brand" data-act="go" data-arg="home" aria-label="Your units"><svg><use href="#logo"/></svg><span>StudyShark</span></button>
+    <span class="grow"></span>
+    <span class="pill">Sample data</span>
+    <div class="menu-wrap">
+      <button class="sq" id="home-menu" data-act="menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false"><svg><use href="#t-settings"/></svg></button>
+      <div class="menu" id="menu" role="menu" hidden>
+        <button role="menuitem" data-act="go" data-arg="history">History<svg><use href="#s-clock"/></svg></button>
+        <button role="menuitem" data-act="go" data-arg="settings">Settings<svg><use href="#s-gear"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="place"></main>
+</div>
+<div id="practice" hidden></div>
+<div id="layer"></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const ic = id => `<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
+  const later = (f, ms) => setTimeout(f, ms);
+  const frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame : f => setTimeout(f, 16);
+
+  // ---------- Dates: SampleData.date/day and HistoryStore.day ----------
+  const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const dateAt = off => { const d = startOfToday(); d.setDate(d.getDate() + off); return d; };
+  const dayText = d => `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]}`;
+  const day = off => dayText(dateAt(off));
+  function historyDay(t) {
+    const d = new Date(t); d.setHours(0, 0, 0, 0);
+    const diff = Math.round((startOfToday() - d) / 864e5);
+    return diff === 0 ? "Today" : diff === 1 ? "Yesterday" : dayText(d);
+  }
+
+  // ---------- Help levels: PracticeSession.swift HelpLevel ----------
+  const LEVELS = {
+    onMyOwn: { label: "No help", detail: "Marked when you finish, like the exam.", symbol: "l-onMyOwn" },
+    showWhere: { label: "Highlight", detail: "Highlights the step to fix.", symbol: "l-showWhere" },
+    clue: { label: "Clue", detail: "The highlight and a short hint.", symbol: "l-clue" },
+    workings: { label: "Workings", detail: "The highlight and the worked steps.", symbol: "l-workings" }
+  };
+  const LEVEL_ORDER = ["onMyOwn", "showWhere", "clue", "workings"];
+  const levelTag = (k, color = "accent") => `<span class="tag ${color}" aria-label="Help: ${LEVELS[k].label}">${ic(LEVELS[k].symbol)}${LEVELS[k].label}</span>`;
+
+  // ---------- Sample units: SampleData.swift ----------
+  const UNITS = [
+    { id: "sem202", code: "SEM202", name: "Thermodynamics", meta: "Second year · Written exam · Calculator and formula sheet",
+      exam: { days: 12, length: "2 hours" }, last: { score: 75, level: "clue" }, trend: [58, 62, 60, 71, 75],
+      week: { questions: 9, days: 4 },
+      plan: { topics: ["First law", "Processes", "Heat engines"],
+        todayItems: [["Energy in an expanding gas", "In progress"], ["Heating at constant volume", "Not started"], ["Work in a slow compression", "Not started"]] },
+      gaps: [["Units in work done (kPa × L)", "Missed in Energy in an expanding gas"], ["Sign of work done on a gas", "Missed in Isothermal work"], ["Choosing constant pressure or constant volume", "Needed a clue in Heating at constant volume"]],
+      review: [["Energy in an expanding gas", 3, 4, 4, "onMyOwn"], ["Heating at constant volume", 2, 4, 4, "clue"], ["Isothermal work", 1, 5, 1, "workings"]],
+      notCounted: ["Work in a slow compression"],
+      materials: [["Practice exam", "PDF · 8 pages · 12 questions", "Questions"], ["Practice exam solutions", "PDF · 6 pages · Kept apart from the questions", "Solutions"], ["First law lecture notes", "PDF · 14 pages", "Notes"], ["Marking guide", "PDF · 4 pages", "Marking guide"]],
+      sets: [["Exam questions", "From your practice exam · 4 of 12 done", "Exact"], ["Variations", "Your exam questions with new numbers", "Variation"], ["New questions", "Made from your materials", "New"], ["Your gaps", "3 open", "Gaps"]] }
+  ];
+  const PRACTICE_UNIT = "sem202";
+  const unitByID = id => UNITS.find(u => u.id === id) || UNITS[0];
+  const unitTitle = u => `${u.code} ${u.name}`;
+  const onOwn = u => u.review.filter(r => r[4] === "onMyOwn" && r[3] === r[2]).length;
+  const share = (u, i) => { const total = u.review.reduce((a, r) => a + r[2], 0); return total ? u.review.reduce((a, r) => a + r[i], 0) / total : 0; };
+  const pct = v => Math.round(v * 100);
+  const marks = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
+
+  // ---------- The exam plan (ExamPlanScreens.swift ExamPlan) ----------
+  // One target a day from today to the day before the exam: foundations first, harder questions
+  // next, then mixed practice with your gaps. The exam day is revision only.
+  let examDaysChosen = null;   // the student's exam date, as days from today; null = the sample's
+  const examDays = u => examDaysChosen != null ? examDaysChosen : (u.exam ? u.exam.days : 12);
+  function schedule(days, topics) {
+    const n = Math.max(days, 1);
+    return Array.from({ length: n }, (_, o) => {
+      const share = o / n, topic = topics.length ? topics[Math.min(Math.floor(share * topics.length), topics.length - 1)] : "";
+      const f = phase => topic ? `${phase} · ${topic}` : phase;
+      return share < 0.4 ? { o, target: 3, focus: f("Foundations") } : share < 0.75 ? { o, target: 4, focus: f("Harder questions") } : { o, target: 4, focus: "Mixed, with your gaps" };
+    });
+  }
+  const planTotal = sch => sch.reduce((a, d) => a + d.target, 0);
+  const planMaterials = u => u.materials.filter(m => m[2] !== "Solutions");
+  function coverage(chosen) {
+    const exam = chosen.has("Practice exam"), notes = chosen.has("First law lecture notes");
+    return [{ topic: "First law", source: exam && notes ? "Notes and practice exam Q1–4" : exam ? "Practice exam Q1–4" : notes ? "Lecture notes" : null },
+      { topic: "Processes", source: exam ? "Practice exam Q5–8" : null },
+      { topic: "Heat engines", source: exam ? "Practice exam Q9–12" : null }];
+  }
+  const isoDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  // ---------- Practice set: Resources/foundation-question.json and more-questions.json ----------
+  const QUESTIONS = [
+    { id: "sem202-gas-v1", unit: "SEM202 Thermodynamics", title: "Energy in an expanding gas", number: 4,
+      prompt: "A gas expands from 2.0 L to 5.0 L at a constant 150 kPa, absorbing 800 J of heat.\n\nFind the work done by the gas and the change in its internal energy.",
+      source: "This is a bundled example from the StudyShark design. It has not been verified against your course paper.",
+      rubric: [["C1", "Work formula", 1], ["C2", "Work done", 1], ["C3", "First law", 1], ["C4", "Change in internal energy", 1]],
+      origin: "Practice exam · p. 3",
+      hint: "Check your units",
+      steps: [["ΔV = 5.0 − 2.0 = 3.0 L", "Work depends on how much the volume changes, so find that first."], ["W = pΔV = 150 kPa × 3.0 L = 450 J", "At constant pressure, work is pressure times change in volume. kPa × L = 10³ Pa × 10⁻³ m³ = 1 J, so the answer is in joules."], ["ΔU = Q − W = 800 − 450 = 350 J", "The first law: the energy the gas keeps is the heat it took in minus the work it did."]],
+      toolSheet: [["Formulas", ["First law: ΔU = Q − W", "Work at constant pressure: W = pΔV"]], ["Symbols and units", ["Q heat into the gas [J] · W work done by the gas [J]", "p pressure [Pa] · V volume [m³]"]], ["Conversions", ["1 L = 10⁻³ m³ · 1 kPa = 10³ Pa · 1 kPa × 1 L = 1 J"]], ["Sign convention", ["Heat into the gas is positive. Work done by the gas is positive."]]] },
+    { id: "sem202-heat-v1", unit: "SEM202 Thermodynamics", title: "Heating at constant volume", number: 5,
+      prompt: "A rigid 4.0 L tank of gas absorbs 600 J of heat.\n\nFind the work done by the gas and the change in its internal energy.",
+      source: "An original sample question for the StudyShark demo. It has not been verified against your course paper.",
+      rubric: [["C1", "Change in volume", 1], ["C2", "Work done", 1], ["C3", "First law", 1], ["C4", "Change in internal energy", 1]],
+      origin: "Variation of Q4",
+      hint: "Check the volume change",
+      steps: [["The volume can't change, so ΔV = 0", "A rigid tank keeps its volume."], ["W = pΔV = 0", "No change in volume means no work."], ["ΔU = Q − W = 600 − 0 = 600 J", "All the heat stays in the gas as internal energy."]] },
+    { id: "sem202-compression-v1", unit: "SEM202 Thermodynamics", title: "Work in a slow compression", number: 6,
+      prompt: "A gas is compressed slowly from 6.0 L to 2.0 L at a constant 200 kPa.\n\nFind the work done by the gas.",
+      source: "A new question made for the StudyShark demo, in the style of your practice exam. It has not been verified against your course paper.",
+      rubric: [["C1", "Change in volume", 1], ["C2", "Work formula", 1], ["C3", "Work done", 1]],
+      origin: "New question",
+      hint: "Check the sign of ΔV",
+      steps: [["ΔV = 2.0 − 6.0 = −4.0 L", "Final minus initial volume. It's negative because the gas is compressed."], ["W = pΔV = 200 kPa × (−4.0 L) = −800 J", "Negative work by the gas means work was done on the gas."]] }
+  ];
+  const TOOL_SHEET = QUESTIONS[0].toolSheet;
+
+  // ---------- Shared library: LibraryScreens.swift ----------
+  const LIBRARY = [
+    { id: "sem202-first-law", title: "First law practice set", code: "SEM202", name: "Thermodynamics", detail: "12 questions · Used by 41 students", team: false, kw: ["first law", "internal energy", "work done"] },
+    { id: "sem202-tutorials", title: "Tutorial questions, weeks 1–6", code: "SEM202", name: "Thermodynamics", detail: "18 questions · With marking guide", team: true, kw: ["tutorial"] },
+    { id: "sem202-cycles", title: "Heat engines and cycles", code: "SEM202", name: "Thermodynamics", detail: "9 questions · Used by 23 students", team: false, kw: ["carnot", "efficiency", "cycle"] },
+    { id: "sem305-conduction", title: "Conduction through walls", code: "SEM305", name: "Heat Transfer", detail: "10 questions · Used by 17 students", team: false, kw: ["conduction", "fourier"] },
+    { id: "sem305-convection", title: "Convection basics", code: "SEM305", name: "Heat Transfer", detail: "8 questions · Used by 12 students", team: false, kw: ["convection"] },
+    { id: "sem218-pressure", title: "Pressure and buoyancy", code: "SEM218", name: "Fluid Mechanics", detail: "14 questions · Used by 29 students", team: false, kw: ["pressure", "buoyancy"] },
+    { id: "sem302-stress", title: "Stress and strain basics", code: "SEM302", name: "Advanced Stress Analysis", detail: "11 questions · Used by 19 students", team: false, kw: ["stress", "strain"] },
+    { id: "vce-physics-motion", title: "Motion and forces", code: "VCE Physics", name: "Units 3 and 4", detail: "20 questions · Used by 112 students", team: false, kw: ["newton", "momentum"] }
+  ];
+  function searchLibrary(q) {
+    const words = q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 2);
+    if (!words.length) return [];
+    return LIBRARY.map((it, i) => ({ it, i, s: words.filter(w => [it.code, it.name, it.title, ...it.kw].join(" ").toLowerCase().includes(w)).length }))
+      .filter(r => r.s > 0 && r.s * 2 >= words.length).sort((a, b) => b.s - a.s || a.i - b.i).map(r => r.it);
+  }
+  const srcTag = (it, colored = true) => `<span class="tag ${colored ? (it.team ? "right" : "accent") : ""}">${it.team ? "Teaching team" : "Student-made"}</span>`;
+
+  // ---------- History samples: HistoryScreens.swift ----------
+  const SAMPLE_HISTORY = [
+    ["sample-heat", "Heating at constant volume", "sem202", 1, "4/4", "clue", ["ΔV = 0 (rigid tank)", "W = pΔV = 0", "ΔU = Q − W = 600 J"]],
+    ["sample-isothermal", "Isothermal work", "sem202", 2, "1/5", "workings", ["W = nRT ln(V₂/V₁)", "W = 2 × 8.314 × 300 × ln 3", "W = 5480 J"]],
+    ["sample-engine", "Heat engine efficiency", "sem202", 3, "5/5", "onMyOwn", ["η = W / Qₕ", "η = 300 / 1200", "η = 0.25"]],
+    ["sample-sign", "Work done on a gas", "sem202", 6, "3/5", "showWhere", ["ΔV = 2.0 − 5.0 = −3.0 L", "W = pΔV = 150 × (−3.0)", "W = −450 J"]]
+  ].map(([id, title, unitID, daysAgo, mark, level, lines]) => {
+    const u = unitByID(unitID);
+    return { id, title, unitCode: u.code, unitName: u.name, date: dateAt(-daysAgo).getTime() + 17 * 3600e3, level, marks: mark, questionIndex: null, images: [], lines };
+  });
+
+  // ---------- The session: StudySharkApp.swift RootView and PracticeRun ----------
+  // The optional timer counts only while a question is open (PracticeRun timer).
+  const run = { level: "clue", index: 0, furthest: 0, helped: new Set(), timer: false, timed: 0, since: null };
+  const current = () => QUESTIONS[run.index];
+  const hasNext = () => run.index + 1 < QUESTIONS.length;
+  const position = q => `Question ${q.number} of 12`;
+  function runStart(at, level, timer = false) { run.index = QUESTIONS[at] ? at : 0; run.furthest = run.index; run.level = level; run.helped = new Set(); run.timer = timer; run.timed = 0; run.since = Date.now(); }
+  function pauseTimer() { if (run.since != null) { run.timed += Math.max(0, Date.now() - run.since); run.since = null; } }
+  function resumeTimer() { if (run.since == null) run.since = Date.now(); }
+  const elapsed = () => run.timed + (run.since != null ? Math.max(0, Date.now() - run.since) : 0);
+  const clockText = ms => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60, p = n => String(n).padStart(2, "0"); return h ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`; };
+  function runNext() { if (!hasNext()) return; run.index++; run.furthest = Math.max(run.furthest, run.index); }
+  function recordHelp(id) { if (run.level !== "onMyOwn") run.helped.add(id); }
+
+  // What the iPad keeps: each question's working, its checks, the help level it was last done at.
+  const INK = {}, CHECKS = {}, LEVEL_HISTORY = {};
+  const latestCheck = id => (CHECKS[id] || []).slice(-1)[0];
+  function summary() {
+    return { level: run.level, items: QUESTIONS.slice(0, run.furthest + 1).map((q, index) => {
+      const c = latestCheck(q.id);
+      return { title: q.title, index, latest: c ? c.total : null, maximum: c ? c.maximum : q.rubric.reduce((a, r) => a + r[2], 0),
+        helped: run.helped.has(q.id), criteria: c ? c.lines.map(l => ({ title: l.title, earned: l.mark, maximum: l.max })) : [] };
+    }) };
+  }
+  const markedItems = s => s.items.filter(i => i.latest != null);
+  const rightNoHelp = i => i.latest != null && !i.helped && i.latest >= i.maximum;
+  function criteriaOf(s) {
+    const order = [], totals = {};
+    for (const c of markedItems(s).flatMap(i => i.criteria)) {
+      if (!totals[c.title]) { order.push(c.title); totals[c.title] = { earned: 0, maximum: 0 }; }
+      totals[c.title].earned += c.earned; totals[c.title].maximum += c.maximum;
+    }
+    return order.map(t => ({ title: t, ...totals[t] }));
+  }
+
+  // The student's tool choices: StudySharkCore ToolSettings, with its defaults.
+  const PEN = [["black", "Black", "#111111"], ["blue", "Blue", "#1E50DC"], ["red", "Red", "#C41E1E"], ["green", "Green", "#158C40"]];
+  const MARKER = [["yellow", "Yellow", "#FDE047"], ["green", "Green", "#4ADE80"], ["pink", "Pink", "#F472B6"], ["blue", "Blue", "#60A5FA"]];
+  const steps = (min, max, step, fineStep, fineBelow) => { const v = []; for (let x = min; x <= max + 1e-6;) { v.push(Math.round(x * 100) / 100); x += fineBelow && x < fineBelow - 1e-6 ? fineStep : step; } return v; };
+  const RANGES = { pen: steps(0.2, 1.5, 0.1, 0.05, 0.5), highlighter: steps(1.5, 6, 0.5), eraser: steps(3.5, 10, 0.5) };
+  const tools = { selected: "pen", previous: "eraser", pen: { color: "black", mm: 0.5 }, highlighter: { color: "yellow", mm: 3.5 }, eraserMM: 4.5, snap: true, returnAfter: false, hand: "right" };
+  const PT_PER_MM = 5.2;
+  const mmText = v => String(Math.round(v * 100) / 100);
+  const colourTool = () => tools.selected === "pen" || tools.selected === "highlighter" ? tools.selected : (tools.previous === "highlighter" ? "highlighter" : "pen");
+  const thicknessTool = () => tools.selected === "lasso" ? null : tools.selected;
+  const colourOf = (tool) => (tool === "highlighter" ? MARKER : PEN).find(c => c[0] === tools[tool].color) || (tool === "highlighter" ? MARKER : PEN)[0];
+  function selectTool(t) { if (t === tools.selected) return; tools.previous = tools.selected; tools.selected = t; }
+
+  let shareOn = true, signedIn = true;
+  let place = { name: "home" };
+  let practising = false;
+  let screen = null;          // the open question's practice screen (PracticeScreen state)
+  let reviewSummary = null;   // the last finished session, for its review
+  let viewState = {};         // per-place screen state, reset when the place changes (SwiftUI @State)
+
+  // ---------- Places and the address bar ----------
+  const placeKey = p => p.name === "unit" ? `unit/${p.id}/${p.tab}` : ["setup", "upload", "entry", "examPlan"].includes(p.name) ? `${p.name}/${p.id}${p.journey ? "/new" : ""}` : p.name;
+  function parsePlace(s) {
+    const [name, id, tab] = s.split("/");
+    if (name === "unit") return { name, id: unitByID(id).id, tab: ["practice", "plan", "gaps", "review", "materials"].includes(tab) ? tab : "practice" };
+    if (name === "setup" || name === "upload" || name === "examPlan") return { name, id: unitByID(id).id, journey: name !== "examPlan" && tab === "new" };
+    if (name === "entry") return { name, id };
+    if (["history", "newUnit", "settings", "finished"].includes(name)) return { name };
+    return { name: "home" };
+  }
+  function go(target) {
+    const p = typeof target === "string" ? parsePlace(target) : target;
+    practising = false;
+    setHash(placeKey(p));
+    applyPlace(p);
+  }
+  function setHash(key) { const want = "#" + key; if (location.hash !== want) { ignoreHash = want; location.hash = want; } }
+  let ignoreHash = null;
+  addEventListener("hashchange", () => {
+    const h = location.hash;
+    if (ignoreHash === h) { ignoreHash = null; return; }
+    ignoreHash = null;
+    const key = h.slice(1);
+    if (key === "practice") { startOrResume(); return; }
+    if (practising) pauseTimer();
+    practising = false;
+    applyPlace(parsePlace(key));
+  });
+  function applyPlace(p) {
+    if (p.name === "finished" && !reviewSummary) p = { name: "home" };
+    if (p.name === "entry" && !historyEntries().some(e => e.id === p.id)) p = { name: "history" };
+    if (placeKey(p) !== placeKey(place) || p.name !== place.name) viewState = {};
+    place = p;
+    closeLayer(); closeMenu();
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- Practice entry points (RootView) ----------
+  function startPractice(index, level, timer) { runStart(index, level, timer); openPractice(); }
+  function startOrResume() { resumeTimer(); openPractice(); }
+  function openPractice() {
+    practising = true;
+    setHash("practice");
+    closeLayer(); closeMenu();
+    render();
+  }
+
+  // ---------- Rendering ----------
+  function render() {
+    $("#home").hidden = practising;
+    $("#practice").hidden = !practising;
+    if (practising) { renderPractice(); return; }
+    if (paperObserver) { paperObserver.disconnect(); paperObserver = null; }
+    $("#place").innerHTML = VIEWS[place.name]();
+    BIND[place.name] && BIND[place.name]();
+  }
+
+  // Recent session scores as a small line (HomeStyle Sparkline): earlier sessions grey, the latest a
+  // lavender dot. The scale never stretches a change of under 20 points to the full height.
+  const sparkline = (values, w = 88, h = 28, full = false) => {
+    if (values.length < 2) return "";
+    const lo = Math.min(...values), hi = Math.max(...values), span = Math.max(hi - lo, 20), mid = (lo + hi) / 2, inset = 5;
+    const pts = values.map((v, i) => [inset + i / (values.length - 1) * (w - inset * 2), inset + (1 - (v - (mid - span / 2)) / span) * (h - inset * 2)]);
+    const [lx, ly] = pts[pts.length - 1], f = n => n.toFixed(1);
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" ${full ? `width="100%" role="img" aria-label="Scores: ${values.map(v => v + "%").join(", ")}"` : `width="${w}" height="${h}" aria-hidden="true"`}>
+      <polyline points="${pts.map(([x, y]) => `${f(x)},${f(y)}`).join(" ")}" fill="none" stroke="rgba(168,165,182,.75)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      ${full ? pts.slice(0, -1).map(([x, y]) => `<circle cx="${f(x)}" cy="${f(y)}" r="3.5" fill="#A8A5B6"/>`).join("") : ""}
+      <circle cx="${f(lx)}" cy="${f(ly)}" r="5" fill="#232329"/><circle cx="${f(lx)}" cy="${f(ly)}" r="4" fill="#C4B2FF"/>
+      ${full ? pts.map(([x, y], i) => `<circle cx="${f(x)}" cy="${f(y)}" r="12" fill="transparent"><title>${i === pts.length - 1 ? "Last session" : `${pts.length - 1 - i} ${pts.length - 1 - i === 1 ? "session" : "sessions"} before`}: ${values[i]}%</title></circle>`).join("") : ""}</svg>`;
+  };
+  const trendChange = values => {
+    const change = values[values.length - 1] - values[0], n = values.length;
+    return `<span class="trend${change > 0 ? " up" : change < 0 ? " down" : ""}" aria-label="${change === 0 ? `No change in ${n} sessions` : `${change > 0 ? "Up" : "Down"} ${Math.abs(change)} points in ${n} sessions`}">${ic(change > 0 ? "s-up" : change < 0 ? "s-down" : "s-minus")}${change === 0 ? `No change in ${n} sessions` : `${Math.abs(change)} in ${n} sessions`}</span>`;
+  };
+  // A short journey as numbered circles joined by lines (JourneyBar). cur is the step in
+  // progress, steps.length once all are done.
+  const JOURNEY_ADD = ["Add unit", "Add material", "Start practice"];
+  const journey = (steps, cur) => `<div class="journey" id="journey" role="img" aria-label="${cur < steps.length ? `Step ${cur + 1} of ${steps.length}: ${esc(steps[cur])}` : `All ${steps.length} steps done`}">
+      <div class="j-track">${steps.map((n, i) => `${i ? `<span class="j-line${i <= cur ? " on" : ""}"></span>` : ""}<span class="j-dot${i < cur ? " done" : i === cur ? " on" : ""}">${i < cur ? ic("s-check") : i + 1}</span>`).join("")}</div>
+      <div class="j-labels">${steps.map((n, i) => `<span class="${i === cur ? "on" : i < cur ? "done" : ""}">${esc(n)}</span>`).join("")}</div></div>`;
+  const backButton = (title, act, arg) => `<button class="btn compact back" data-act="${act}" data-arg="${esc(arg || "")}">${ic("s-chev-l")}${esc(title)}</button>`;
+  const row = (title, detail, trailing = "", icon = null, iconColor = "") => `<div class="row-item">${icon ? `<span class="tile" style="${iconColor ? `color:${iconColor}` : ""}">${ic(icon)}</span>` : ""}<span class="grow"><span class="row-title">${esc(title)}</span><span class="row-detail" style="display:block">${esc(detail)}</span></span>${trailing}</div>`;
+  const tag = (text, cls = "") => `<span class="tag ${cls}">${esc(text)}</span>`;
+  const bars = (first, latest) => `<div class="vstack" style="gap:10px">${[["First attempt", first, "var(--first)"], ["After fixing", latest, "var(--accent)"]].map(([l, v, c]) => `<div class="barrow" role="img" aria-label="${l}: ${pct(v)} percent"><span>${l}</span><span class="bar"><i style="width:${pct(v)}%;background:${c}"></i></span><span>${pct(v)}%</span></div>`).join("")}</div>`;
+
+  const VIEWS = {}, BIND = {};
+
+  // Overview, then your units (HomeOverview, ADR 035). Only what decides what to do next.
+  const unitCard = u => `<button class="card unit-card" data-act="go" data-arg="unit/${u.id}/practice">
+        <span class="vstack grow" style="gap:8px;align-items:flex-start"><span class="t">${esc(unitTitle(u))}</span>${levelTag(u.last.level, "")}</span>
+        <span class="stat"><span class="cap">Last session</span><span class="stat-value" aria-label="Last session ${u.last.score} percent">${u.last.score}%</span>${sparkline(u.trend)}${trendChange(u.trend)}</span></button>`;
+  VIEWS.home = () => {
+    const u = unitByID(PRACTICE_UNIT), days = examDays(u), today = schedule(days, u.plan.topics)[0];
+    return `<div class="vstack" style="gap:18px">
+      <h1 class="t28" id="home-overview">Overview</h1>
+      <div class="overview">
+        <div class="card hero vstack" style="gap:8px"><span class="eyebrow">Today · ${u.code}</span><span style="font-size:22px;font-weight:600">${esc(today.focus)}</span>
+          <span class="body14" style="color:var(--secondary)">${today.target} questions · exam in ${days} ${days === 1 ? "day" : "days"}, ${day(days)}</span>
+          <span class="vstack" style="gap:8px;padding-top:6px">${u.plan.todayItems.map(i => `<span class="hstack" style="gap:10px"><span class="dot" style="width:8px;height:8px"></span><span class="grow body14">${esc(i[0])}</span><span class="cap">${i[1]}</span></span>`).join("")}</span>
+          <button class="btn primary block" style="margin-top:6px" id="home-start-today" data-act="go" data-arg="setup/${u.id}">Start today's questions</button></div>
+        <div class="overview-side">
+          <div class="card vstack" style="gap:4px"><span class="cap">This week</span><span><span class="stat-big">${u.week.questions}</span> <span class="body14" style="color:var(--secondary)">questions</span></span><span class="cap">on ${u.week.days} of 7 days</span></div>
+          <button class="card vstack" style="gap:4px" id="home-gaps" data-act="go" data-arg="unit/${u.id}/gaps"><span class="cap">Gaps to close</span><span><span class="stat-big">${u.gaps.length}</span> <span class="body14" style="color:var(--secondary)">${u.gaps.length === 1 ? "step" : "steps"}</span></span><span class="cap" style="color:var(--accent);font-weight:500">See gaps ›</span></button>
+        </div></div>
+      <div class="hstack" style="align-items:baseline;padding-top:6px"><h2 class="sec grow" style="padding:0" id="home-units">Your units</h2><button class="btn compact" id="home-add-unit" data-act="upgrade">${ic("s-plus")}Add a unit</button></div>
+      <div class="unit-grid">${UNITS.map(unitCard).join("")}</div></div>`;
+  };
+
+  // One unit (UnitView)
+  VIEWS.unit = () => {
+    const u = unitByID(place.id), t = place.tab;
+    const tabs = [["practice", "Practice"], ["plan", "Plan"], ["gaps", "Gaps"], ["review", "Review"], ["materials", "Materials"]];
+    let body = "";
+    if (t === "practice") {
+      const q = current();
+      body = (u.id === PRACTICE_UNIT ? `<button class="card hero hstack" id="unit-resume" data-act="resume">
+          <span class="vstack grow" style="gap:4px"><span class="eyebrow">Continue</span><span style="font-size:18px;font-weight:600">${esc(q.title)}</span><span class="cap">${position(q)}</span><span class="tags">${levelTag(run.level)}</span></span>
+          <span class="resume">Resume</span></button>` : "")
+        + `<button class="btn primary block" id="unit-start-practice" data-act="go" data-arg="setup/${u.id}">${ic("s-plus")}Start practice</button>
+        <p class="sub">Choose your questions and help first. Help stays the same until you finish.</p>`;
+    } else if (t === "plan") {
+      const days = examDays(u), sch = u.plan ? schedule(days, u.plan.topics) : [];
+      body = u.exam && u.plan ? `<div class="card hero hstack" style="align-items:flex-end;gap:16px">
+          <span class="vstack grow" style="gap:4px"><span class="eyebrow">Exam ${day(days)} · ${u.exam.length}</span><span><span style="font-size:44px;font-weight:600;font-variant-numeric:tabular-nums">${days}</span> <span style="font-size:18px">${days === 1 ? "day" : "days"}</span></span><span class="cap">${planTotal(sch)} questions planned</span></span>
+          <button class="btn compact" id="plan-change" data-act="go" data-arg="examPlan/${u.id}">${ic("s-calendar")}Change plan</button></div>
+        <div class="card vstack" style="gap:10px"><span class="eyebrow">Today</span><span style="font-size:17px;font-weight:600">${esc(sch[0].focus)} · ${sch[0].target} questions</span>
+          ${u.plan.todayItems.map(i => `<div class="hstack" style="gap:10px"><span class="dot"></span><span class="grow body14">${esc(i[0])}</span><span class="cap">${i[1]}</span></div>`).join("")}
+          <button class="btn primary block" style="margin-top:4px" data-act="go" data-arg="setup/${u.id}">Start today's questions</button></div>
+        <div class="card vstack" style="gap:12px">${sch.slice(1, 7).map(d => `<div class="plan-day"><span>${day(d.o)}</span><span class="grow">${esc(d.focus)}</span><b class="plan-n">${d.target}</b></div>`).join("")}
+          ${sch.length > 7 ? `<span class="cap">${sch.length - 7} more days</span>` : ""}
+          <div class="plan-day"><span style="color:var(--accent);font-weight:600">${day(days)}</span><span style="color:var(--accent);font-weight:600">Exam · revision only</span></div></div>
+        <p class="cap">Foundations first, harder questions next, then mixed practice with your gaps. Miss a day and the plan moves.</p>`
+        : `<div class="card vstack" style="gap:10px"><h2 style="font-size:18px;font-weight:600">No exam date yet</h2><p class="body14" style="color:var(--secondary)">Add one to get a daily plan.</p><button class="btn primary back" data-act="go" data-arg="examPlan/${u.id}">Add exam date</button></div>`;
+    } else if (t === "gaps") {
+      body = `<p class="body14" style="color:var(--secondary)">Steps you missed or needed help on. Get one right with no help to close it.</p>
+        <div class="list">${u.gaps.map(g => row(g[0], g[1], "", "s-scope", "var(--fix-text)")).join("")}</div>
+        <button class="btn primary block" id="gaps-practise" data-act="go" data-arg="setup/${u.id}">Practise these gaps</button>`;
+    } else if (t === "review") {
+      body = `<div class="pair"><div class="card vstack" style="gap:10px"><span style="font-size:16px;font-weight:600">Score by session</span><span class="hstack" style="gap:10px;align-items:baseline"><span style="font-size:34px;font-weight:600;font-variant-numeric:tabular-nums">${u.last.score}%</span>${trendChange(u.trend)}</span>${sparkline(u.trend, 320, 56, true)}<span class="hstack cap"><span class="grow">Earlier</span><span>Last session</span></span></div>
+          <div class="card vstack" style="gap:12px"><span style="font-size:16px;font-weight:600">Fixing your mistakes</span>${bars(share(u, 1), share(u, 3))}</div></div>
+        <div class="list">${u.review.map(r => row(r[0], `First ${r[1]}/${r[2]} → latest ${r[3]}/${r[2]}`, levelTag(r[4], ""))).join("")}</div>
+        ${u.notCounted.length ? `<p class="sub">Not marked yet: ${esc(u.notCounted.join(", "))}.</p>` : ""}
+        <p class="cap">Help and solutions never add marks.</p>`;
+    } else {
+      body = `<div class="list">${u.materials.map(m => row(m[0], m[1], tag(m[2]), "s-doc")).join("")}</div>
+        <button class="btn primary block" id="unit-add-material" data-act="go" data-arg="upload/${u.id}">${ic("s-plus")}Add material</button>`;
+    }
+    return `<div class="vstack">${backButton("Units", "go", "home")}
+      <div class="vstack" style="gap:4px"><h1 class="t28">${esc(unitTitle(u))}</h1><p class="sub">${esc(u.meta)}</p></div>
+      <nav class="tabs" aria-label="Unit sections">${tabs.map(([k, l]) => `<button class="${k === t ? "on" : ""}" id="unit-tab-${k}" data-act="go" data-arg="unit/${u.id}/${k}" aria-pressed="${k === t}">${l}</button>`).join("")}</nav>
+      ${body}</div>`;
+  };
+
+  // Making an exam plan: exam date, materials, then the plan (ExamPlanFlow, Figma 47:16168–47:16689).
+  const planRow = (date, focus, target, accent) => `<div class="planrow${accent ? " accent" : ""}"><span class="d">${date}</span><span class="grow">${esc(focus)}</span><b>${target}</b></div>`;
+  VIEWS.examPlan = () => {
+    const u = unitByID(place.id);
+    const s = viewState.plan || (viewState.plan = { step: "date", byDate: false, days: examDays(u), chosen: new Set(planMaterials(u).map(m => m[0])), prepared: 0 });
+    const titles = { date: "When is your exam?", materials: "Check your materials", preparing: "Making your plan", notEnough: "A bit more material is needed", ready: "Your plan is ready" };
+    const cur = s.step === "date" ? 0 : s.step === "materials" ? 1 : 2;
+    const bar = journey(["Exam date", "Materials", "Your plan"], s.step === "ready" ? 3 : cur);
+    const cov = coverage(s.chosen), plural = n => n === 1 ? "day" : "days";
+    let body = "";
+    if (s.step === "date") {
+      body = `<div class="pair2"><div class="card vstack" style="gap:16px">
+          <div class="seg" role="tablist" aria-label="Set by"><button role="tab" class="${s.byDate ? "" : "on"}" data-act="planBy" data-arg="days">Days until exam</button><button role="tab" class="${s.byDate ? "on" : ""}" data-act="planBy" data-arg="date">Exam date</button></div>
+          ${s.byDate ? `<input class="input" type="date" id="plan-date" min="${isoDate(dateAt(1))}" value="${isoDate(dateAt(s.days))}" style="max-width:240px" aria-label="Exam date">`
+            : `<div class="hstack" style="gap:18px"><button class="roundbtn" data-act="planDays" data-arg="-1" aria-label="Fewer days" ${s.days <= 1 ? "disabled" : ""}>${ic("s-minus")}</button><span id="plan-days"><span style="font-size:44px;font-weight:600;font-variant-numeric:tabular-nums">${s.days}</span> <span style="font-size:18px">${plural(s.days)}</span></span><button class="roundbtn" data-act="planDays" data-arg="1" aria-label="More days" ${s.days >= 120 ? "disabled" : ""}>${ic("s-plus")}</button></div>`}
+          <p class="sub">From today, ${day(0)}. You can change it later.</p></div>
+        <div class="card hero vstack" style="gap:8px"><span class="eyebrow">Exam day</span><span style="font-size:24px;font-weight:600">${day(s.days)}</span><span class="body14" style="color:var(--secondary)">${s.days} practice ${plural(s.days)} before it. Exam day is revision only, with no new questions.</span></div></div>
+        <button class="btn primary block" id="exam-plan-continue" data-act="planStep" data-arg="materials">Continue</button>`;
+    } else if (s.step === "materials") {
+      body = `<div class="pair2"><div class="card vstack" style="gap:10px"><span style="font-size:17px;font-weight:600">${u.code} materials</span>
+          ${planMaterials(u).map(m => { const on = s.chosen.has(m[0]); return `<button class="matpick${on ? " on" : ""}" data-act="planPick" data-arg="${esc(m[0])}" aria-pressed="${on}"><span class="box">${on ? ic("s-check") : ""}</span><span class="grow"><span class="row-title">${esc(m[0])}</span><span class="row-detail" style="display:block">${esc(m[1])}</span></span>${tag(m[2])}</button>`; }).join("")}
+          <p class="cap">Solutions stay apart from questions.</p></div>
+        <div class="card vstack" style="gap:12px"><span style="font-size:17px;font-weight:600">What the plan can use</span>
+          ${cov.map(c => `<div class="hstack" style="gap:10px;align-items:flex-start"><span style="color:${c.source ? "var(--right)" : "var(--fix-text)"};display:grid">${ic(c.source ? "s-check-fill" : "s-alert")}</span><span class="vstack" style="gap:2px"><span style="font-size:14px;font-weight:500">${c.topic}</span><span class="cap"${c.source ? "" : ` style="color:var(--fix-text)"`}>${c.source || "Not covered"}</span></span></div>`).join("")}
+          <p class="cap">Questions follow your practice exam's style.</p></div></div>
+        <div class="hstack" style="gap:10px"><button class="btn" data-act="planStep" data-arg="date">Back</button><button class="btn primary grow" id="exam-plan-make" data-act="planMake">Make plan</button></div>`;
+    } else if (s.step === "preparing") {
+      const steps = ["Reading your materials", "Checking each topic", `Spreading questions over ${s.days} ${plural(s.days)}`];
+      body = `<div class="card vstack" style="gap:14px" id="exam-plan-preparing"><span class="hstack" style="gap:12px"><span class="spin"></span><span style="font-size:20px;font-weight:600">Arranging your days</span></span>
+          ${steps.map((t, i) => `<span class="hstack body14" style="gap:8px;color:${i < s.prepared ? "var(--text)" : "var(--secondary)"}">${ic(i < s.prepared ? "s-check-fill" : "s-circle")}${t}</span>`).join("")}
+          <p class="cap">Your working and saved sessions don't change.</p></div>`;
+    } else if (s.step === "notEnough") {
+      body = `<div class="card vstack" style="gap:12px"><span class="hstack" style="gap:8px;color:var(--fix-text);font-size:17px;font-weight:600">${ic("s-alert")}Not enough material for a full plan</span>
+          <p class="body14">These topics have no questions or notes yet:</p>
+          ${cov.filter(c => !c.source).map(c => `<span class="hstack" style="gap:8px"><i class="bullet"></i><span style="font-size:15px;font-weight:500">${c.topic}</span></span>`).join("")}
+          <p class="sub">Add a practice exam or notes for them. You can still practise the questions you have.</p>
+          <div class="hstack" style="gap:10px;margin-top:4px"><button class="btn" data-act="planStep" data-arg="materials">Back</button><button class="btn primary grow" data-act="go" data-arg="upload/${u.id}">${ic("s-plus")}Add material</button></div></div>`;
+    } else {
+      const sch = schedule(s.days, u.plan.topics);
+      body = `<div class="pair2 hero-left">
+        <div class="card hero vstack" style="gap:10px"><span class="eyebrow">${esc(unitTitle(u))}</span><span><span style="font-size:52px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1">${s.days}</span> <span style="font-size:18px">${s.days === 1 ? "day to your exam" : "days to your exam"}</span></span>
+          <span class="body14" style="color:var(--secondary)">${day(s.days)}</span><span class="divider"></span>
+          <span style="font-size:17px;font-weight:600">Today · ${sch[0].target} questions</span><span class="sub">${esc(sch[0].focus)}</span>
+          <button class="btn primary block" style="margin-top:4px" data-act="go" data-arg="setup/${u.id}">Start today's questions</button><span class="cap">${planTotal(sch)} questions planned.</span></div>
+        <div class="card vstack" style="gap:0"><div class="hstack" style="padding-bottom:8px"><span class="grow" style="font-size:17px;font-weight:600">Day by day</span><span class="cap">Questions</span></div>
+          ${sch.map(d => planRow(day(d.o), d.focus, d.target, false)).join("")}${planRow(day(s.days), "Exam · revision only", 0, true)}
+          <p class="cap" style="padding-top:10px">Foundations first, harder questions next, then mixed practice with your gaps.</p></div></div>`;
+    }
+    return `<div class="vstack"><div class="hstack" style="align-items:flex-start"><div class="vstack grow" style="gap:4px"><span class="eyebrow">Exam plan · ${u.code}</span><h1 class="t28" id="exam-plan">${titles[s.step]}</h1></div><button class="btn compact" id="exam-plan-close" data-act="go" data-arg="unit/${u.id}/plan">${s.step === "ready" ? "Done" : "Cancel"}</button></div>${bar}${body}</div>`;
+  };
+  BIND.examPlan = () => {
+    const s = viewState.plan;
+    const input = $("#plan-date");
+    if (input) input.addEventListener("change", e => { const v = e.target.value; if (!v) return; const [y, m, d] = v.split("-").map(Number); const diff = Math.round((new Date(y, m - 1, d) - startOfToday()) / 864e5); s.days = Math.min(120, Math.max(1, diff)); render(); });
+    if (s && s.step === "preparing" && !s.running) {
+      s.running = true;
+      const tick = () => {
+        if (viewState.plan !== s || place.name !== "examPlan") return;
+        if (s.prepared < 3) { s.prepared++; later(tick, 600); render(); }
+        else { examDaysChosen = s.days; s.step = "ready"; s.running = false; render(); }
+      };
+      later(tick, 600);
+    }
+  };
+
+  // One unit is free; adding another asks first (UnitAllowanceSheet, Figma 8:82875, 8:82970).
+  function upgradeSheet() {
+    openSheet("Need another unit?", `<div class="vstack" style="gap:18px">
+      <span style="color:var(--accent);display:grid">${ic("s-folder-plus")}</span>
+      <div class="vstack" style="gap:6px"><h2 class="t28" id="unit-allowance">Need another unit?</h2><p style="font-size:15px;color:var(--secondary)">Your free unit is in use. Extra units keep each course separate.</p></div>
+      <div class="card hero vstack" style="gap:6px"><span style="font-size:17px;font-weight:600">Extra units</span><span class="body14" style="color:var(--secondary)">Price to be confirmed</span></div>
+      <div class="vstack" style="gap:10px">${["Your current unit stays as it is.", "Marking, help and solutions stay free."].map(t => `<span class="hstack body14" style="gap:8px"><span style="color:var(--accent);display:grid">${ic("s-check")}</span>${t}</span>`).join("")}</div>
+      <button class="btn primary block" id="unit-allowance-add" data-upgrade-add>Add more units</button>
+      <div class="hstack"><button class="btn" data-sheet-close>Not now</button><span class="grow"></span><button class="link" data-upgrade-restore>Restore purchases</button></div></div>`, false, true);
+    $("#layer [data-upgrade-add]").addEventListener("click", () => alertBox("Sample data", "No payment is taken. Next: add a unit.", [{ label: "OK", action: () => go("newUnit") }]));
+    $("#layer [data-upgrade-restore]").addEventListener("click", () => sampleAlert("Nothing to restore."));
+    $$("#layer [data-sheet-close]").forEach(el => el.addEventListener("click", closeLayer));
+  }
+
+  // Start practice (PracticeSetupView)
+  VIEWS.setup = () => {
+    const u = unitByID(place.id);
+    if (!viewState.setup) viewState.setup = { set: u.sets[0][0], level: run.level, timer: run.timer };
+    const s = viewState.setup;
+    const choice = (on, icon, title, detail, tg, act, arg, id = "") => `<button class="choice${on ? " on" : ""}" ${id ? `id="${id}"` : ""} data-act="${act}" data-arg="${esc(arg)}" aria-pressed="${on}"><span class="tile">${ic(icon)}</span><span class="grow vstack" style="gap:3px"><span class="hstack" style="gap:8px"><span class="t grow">${esc(title)}</span>${tg ? tag(tg) : ""}</span><span class="sub">${esc(detail)}</span></span></button>`;
+    return `<div class="vstack">${place.journey ? backButton(JOURNEY_ADD[1], "go", `upload/${u.id}/new`) : backButton(u.code, "go", `unit/${u.id}/practice`)}
+      <div class="vstack" style="gap:4px"><h1 class="t28" id="practice-setup">Start practice</h1><p class="sub">${esc(unitTitle(u))}</p></div>${place.journey ? journey(JOURNEY_ADD, 2) : ""}
+      <h2 class="sec">Questions</h2>
+      <div class="list">${u.sets.map(st => choice(s.set === st[0], "s-doc", st[0], st[1], st[2], "pickSet", st[0])).join("")}</div>
+      <h2 class="sec">Help</h2>
+      <div class="list">${LEVEL_ORDER.map(k => choice(s.level === k, LEVELS[k].symbol, LEVELS[k].label, LEVELS[k].detail, null, "pickLevel", k, `level-${k}`)).join("")}</div>
+      <label class="row-item" style="cursor:pointer" id="setup-timer"><span class="tile" style="color:${s.timer ? "var(--accent)" : "var(--secondary)"}">${ic("s-timer")}</span><span class="grow vstack" style="gap:3px"><span class="row-title">Timer</span><span class="sub">Shows your time while you practise.</span></span><input type="checkbox" class="toggle" id="timer-toggle" ${s.timer ? "checked" : ""} aria-label="Timer"></label>
+      <p class="sub">Help stays the same until you finish. Answers are marked when you tap Finish.</p>
+      <button class="btn primary block" id="setup-start" data-act="setupStart">Start</button></div>`;
+  };
+
+  BIND.setup = () => { $("#timer-toggle").addEventListener("change", e => { viewState.setup.timer = e.target.checked; render(); }); };
+
+  // Practice finished (SessionReviewView)
+  VIEWS.finished = () => {
+    const s = reviewSummary, u = unitByID(PRACTICE_UNIT), marked = markedItems(s);
+    const earned = marked.reduce((a, i) => a + i.latest, 0), available = marked.reduce((a, i) => a + i.maximum, 0);
+    const score = available ? earned / available : 0, own = marked.filter(rightNoHelp).length;
+    const detail = i => { if (i.latest == null) return "Not marked"; const m = `${marks(i.latest)}/${marks(i.maximum)}`; return s.level === "onMyOwn" ? m : `${m} · ${i.helped ? "used help" : "no help"}`; };
+    return `<div class="vstack">
+      <div class="vstack" style="gap:6px"><span class="eyebrow">${u.code} · ${s.items.length === 1 ? "1 question" : `${s.items.length} questions`}</span><h1 class="t28" id="session-review">Practice finished</h1><span class="tags">${levelTag(s.level)}</span></div>
+      ${marked.length ? `<div class="pair">
+          <div class="card hero hstack" style="gap:18px"><span class="vstack" style="gap:2px"><span class="score">${pct(score)}%</span><span class="sub" style="font-variant-numeric:tabular-nums">${marks(earned)} / ${marks(available)} marks</span></span><span class="sub grow">Sample marks. Partial marks count.</span></div>
+          <div class="card vstack" style="gap:12px"><span style="font-size:16px;font-weight:600">Where marks went</span>${criteriaOf(s).map(c => { const sh = c.maximum ? c.earned / c.maximum : 0; return `<div class="barrow wide" role="img" aria-label="${esc(c.title)}: ${marks(c.earned)} of ${marks(c.maximum)}"><span>${esc(c.title)}</span><span class="bar"><i style="width:${pct(Math.min(Math.max(sh, 0), 1))}%;background:${sh < 1 ? "var(--fix-text)" : "var(--accent)"}"></i></span><span>${marks(c.earned)}/${marks(c.maximum)}</span></div>`; }).join("")}</div></div>
+        <div class="card hstack" style="gap:12px;align-items:baseline"><span style="font-size:28px;font-weight:600;font-variant-numeric:tabular-nums">${own} of ${marked.length}</span><span class="grow" style="font-size:15px;color:var(--secondary)">fully right with no help</span></div>`
+        : `<div class="card body14">Nothing written, so nothing marked.</div>`}
+      <div class="list">${s.items.map(i => row(i.title, detail(i), `<button class="btn compact" id="solution-${i.index}" data-act="solution" data-arg="${i.index}">Solution</button>`)).join("")}</div>
+      ${u.gaps.length ? `<div class="card hero vstack" style="gap:10px"><span class="eyebrow">Next</span><span style="font-size:17px;font-weight:600">${u.gaps.length} gaps to practise</span><span class="sub">${esc(u.gaps.map(g => g[0]).join(" · "))}</span><button class="btn primary block" data-act="go" data-arg="setup/${u.id}">Practise these gaps</button></div>` : ""}
+      <button class="btn block" data-act="go" data-arg="unit/${u.id}/review">Back to ${u.code}</button></div>`;
+  };
+
+  // History (HistoryView and HistoryEntryView)
+  function historyEntries() {
+    const u = unitByID(PRACTICE_UNIT);
+    const mine = QUESTIONS.map((q, index) => {
+      const c = latestCheck(q.id);
+      return c && { id: q.id, title: q.title, unitCode: u.code, unitName: u.name, date: c.date, level: LEVEL_HISTORY[q.id] || null,
+        marks: c.total != null ? `${marks(c.total)}/${marks(c.maximum)}` : "Not marked", questionIndex: index, images: c.images, lines: [] };
+    }).filter(Boolean);
+    const titles = new Set(mine.map(e => e.title));
+    return [...mine, ...SAMPLE_HISTORY.filter(e => !titles.has(e.title))].sort((a, b) => b.date - a.date);
+  }
+  VIEWS.history = () => `<div class="vstack">${backButton("Units", "go", "home")}<h1 class="t28" id="history">History</h1>
+      <label class="search">${ic("s-search")}<input id="history-search" placeholder="Search questions or units" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search questions or units" value="${esc(viewState.query || "")}"></label>
+      <div class="vstack" id="history-list"></div></div>`;
+  BIND.history = () => {
+    const list = () => {
+      const all = historyEntries(), q = ($("#history-search").value || "").trim().toLowerCase();
+      viewState.query = $("#history-search").value;
+      const shown = q ? all.filter(e => `${e.title} ${e.unitCode} ${e.unitName}`.toLowerCase().includes(q)) : all;
+      const detail = e => [e.unitCode, historyDay(e.date), e.level ? LEVELS[e.level].label : null, e.questionIndex == null ? "Sample" : null].filter(Boolean).join(" · ");
+      $("#history-list").innerHTML = (shown.length ? "" : `<p class="body14" style="color:var(--secondary)">${all.length ? "No questions match." : "Questions you practise show here."}</p>`)
+        + `<div class="list">${shown.map(e => `<button class="row-item" data-act="go" data-arg="entry/${e.id}"><span class="tile">${ic(e.level ? LEVELS[e.level].symbol : "s-doc")}</span><span class="grow"><span class="row-title">${esc(e.title)}</span><span class="row-detail" style="display:block">${esc(detail(e))}</span></span><span style="font-size:15px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums">${esc(e.marks)}</span></button>`).join("")}</div>`;
+    };
+    $("#history-search").addEventListener("input", list);
+    list();
+  };
+  VIEWS.entry = () => {
+    const e = historyEntries().find(x => x.id === place.id);
+    return `<div class="vstack">${backButton("History", "go", "history")}
+      <div class="vstack" style="gap:6px"><span class="eyebrow">${e.unitCode} · ${historyDay(e.date)}</span><h1 class="t28">${esc(e.title)}</h1>
+        <span class="tags">${e.level ? levelTag(e.level) : ""}${tag(e.marks, "accent")}${e.questionIndex == null ? tag("Sample") : ""}</span></div>
+      <div class="card vstack" style="gap:12px"><span class="eyebrow">Your working</span>
+        ${e.images.length ? e.images.map(src => `<img src="${src}" alt="Your working" style="width:100%;border-radius:12px;display:block">`).join("")
+          : e.lines.map(l => `<div style="font-size:19px;padding:6px 0;border-bottom:1px solid var(--border)">${esc(l)}</div>`).join("")}</div>
+      <div class="hstack" style="gap:10px"><button class="btn primary grow" data-act="tryAgain" data-arg="${e.id}">Try again</button><button class="btn grow" data-act="export" data-arg="${e.id}">${ic("s-share")}Export</button></div></div>`;
+  };
+
+  // Add material and the library (AddMaterialView, LibrarySearch, LibraryCard)
+  VIEWS.upload = () => {
+    const u = unitByID(place.id);
+    if (!viewState.origin) viewState.origin = "files";
+    if (viewState.libQuery == null) viewState.libQuery = unitTitle(u);
+    if (!viewState.added) viewState.added = new Set();
+    const sources = [["Files", "s-folder"], ["Photos", "s-photo"], ["Link or video", "s-link"], ["Paste text", "s-clipboard"], ["Describe the unit", "s-bubble"]];
+    const preparing = [["Practice exam.pdf", "12 questions found", "Questions", "ready"], ["Week 3 lecture notes.pdf", "Reading…", "Notes", "reading"], ["Marking guide.png", "Reading…", "Marking guide", "reading"], ["Lecture recording (YouTube)", "No captions. Paste the transcript.", "Video", "transcript"]];
+    const files = `<div class="sources">${sources.map(s => `<button class="source" data-act="alert" data-arg="On a real unit this opens ${s[0].toLowerCase()}.">${ic(s[1])}${s[0]}</button>`).join("")}</div>
+      <div class="prep-wrap"><div class="list"><h2 style="font-size:17px;font-weight:600">Your materials</h2>
+          ${preparing.map(p => `<div class="card vstack" style="gap:10px"><div class="hstack"><span class="thumb"></span><span class="grow"><span class="row-title">${esc(p[0])}</span><span class="row-detail" style="display:block;${p[3] === "transcript" ? "color:var(--fix-text)" : ""}">${esc(p[1])}</span></span>${p[3] === "ready" ? `<span style="color:var(--right);display:grid" aria-label="Ready"><svg style="width:22px;height:22px"><use href="#s-check-fill"/></svg></span>` : p[3] === "reading" ? `<span class="spin" aria-label="Reading"></span>` : ""}</div>
+            <div class="hstack">${tag(p[2])}<span class="grow"></span>${p[3] === "transcript" ? `<button class="btn compact" data-act="alert" data-arg="On a real unit you paste the transcript here.">Paste transcript</button>` : `<button class="btn compact" data-act="alert" data-arg="Choose Questions, Solutions, Notes or Marking guide.">Change type</button>`}</div></div>`).join("")}
+          <p class="cap">Solutions and marking guides are kept apart from questions.</p></div>
+        <div class="card vstack ready" style="gap:12px"><div class="vstack" style="gap:4px"><h2 style="font-size:17px;font-weight:600">Questions found</h2><p class="sub">12 from Practice exam.pdf. Here's one, as StudyShark read it.</p></div>
+          <div class="preview"><span style="font-size:10px;letter-spacing:.8px;color:#8C8A99">SEM202 · PRACTICE EXAM</span><span style="font-size:14px;font-weight:600">Question 4</span><span style="font-size:18px">Energy in an expanding gas</span><span style="font-size:13px">A gas expands from 2.0 L to 5.0 L at a constant 150 kPa, absorbing 800 J of heat…</span><span style="font-size:10px;color:#8C8A99;text-align:right">p. 3</span></div>
+          <button class="btn primary block" id="material-practise" data-act="go" data-arg="setup/${PRACTICE_UNIT}${place.journey ? "/new" : ""}">Practise these questions</button>
+          <p class="cap">Notes and the marking guide join once read.</p></div></div>
+      <p class="cap">Questions made from your files are shared with your unit, without your name. Turn this off in Settings.</p>`;
+    const library = `<label class="search">${ic("s-search")}<input id="library-search" placeholder="Unit name, code or topic" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Unit name, code or topic" value="${esc(viewState.libQuery)}"></label>
+      <p class="sub">Sets other students in this unit have used.</p>
+      <div class="vstack" style="gap:12px" id="library-list"></div>
+      <p class="cap">Only StudyShark-made questions are shared. Never files, working, marks or names.</p>`;
+    return `<div class="vstack">${place.journey ? backButton(JOURNEY_ADD[0], "go", "newUnit") : backButton(u.code, "go", `unit/${u.id}/materials`)}
+      <div class="vstack" style="gap:4px"><span class="eyebrow">Materials</span><h1 class="t28" id="add-material">Add material</h1><p class="body14" style="color:var(--secondary)">Past exams, tutorials or notes. Questions match your practice exam.</p></div>${place.journey ? journey(JOURNEY_ADD, 1) : ""}
+      <div class="seg" role="tablist" aria-label="Add from" id="material-origin"><button role="tab" class="${viewState.origin === "files" ? "on" : ""}" aria-selected="${viewState.origin === "files"}" data-act="origin" data-arg="files">Your files</button><button role="tab" class="${viewState.origin === "library" ? "on" : ""}" aria-selected="${viewState.origin === "library"}" data-act="origin" data-arg="library">Library</button></div>
+      ${viewState.origin === "files" ? files : library}</div>`;
+  };
+  BIND.upload = () => {
+    if (viewState.origin !== "library") return;
+    const list = () => {
+      viewState.libQuery = $("#library-search").value;
+      const r = searchLibrary(viewState.libQuery);
+      $("#library-list").innerHTML = r.length ? r.map(it => `<div class="card vstack" style="gap:10px">
+          <div class="hstack" style="align-items:flex-start;gap:10px"><span class="vstack grow" style="gap:3px"><span style="font-size:16px;font-weight:600">${esc(it.title)}</span><span class="cap">${esc(it.code)} ${esc(it.name)} · ${esc(it.detail)}</span></span>${srcTag(it)}</div>
+          <span class="cap" style="color:${it.team ? "var(--secondary)" : "var(--fix-text)"}">${it.team ? "From your teaching team" : "Not checked by your lecturer"}</span>
+          <div class="hstack" style="gap:8px"><button class="btn primary compact" data-act="go" data-arg="setup/${PRACTICE_UNIT}${place.journey ? "/new" : ""}">Practise now</button><button class="btn compact" data-act="addSet" data-arg="${it.id}" ${viewState.added.has(it.id) ? "disabled" : ""}>${viewState.added.has(it.id) ? "Added ✓" : "Add to my unit"}</button><span class="grow"></span><button class="btn compact" aria-label="Report" data-act="report">${ic("s-flag")}</button></div></div>`).join("")
+        : `<div class="card body14">No matches.</div>`;
+    };
+    viewState.relist = list;
+    $("#library-search").addEventListener("input", list);
+    list();
+  };
+
+  // Add a unit (NewUnitView)
+  VIEWS.newUnit = () => {
+    const s = viewState.unit || (viewState.unit = { name: "SEM305 Heat Transfer", level: "Third year", difficulty: "Exam level", exam: "Written · closed book", allowed: "Calculator + formula sheet", date: dateAt(15), topics: new Set(["Conduction", "Convection"]), leave: new Set(["Mass transfer"]) });
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const menu = (id, label, key, options) => `<div class="field"><label for="${id}">${label}</label><span class="select-wrap"><select class="select" id="${id}" data-key="${key}">${options.map(o => `<option${o === s[key] ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>${ic("s-updown")}</span></div>`;
+    const chips = (key, options) => `<div class="chips">${options.map(o => `<button type="button" class="chip${s[key].has(o) ? " on" : ""}" data-act="chip" data-arg="${key}:${esc(o)}" aria-pressed="${s[key].has(o)}">${esc(o)}</button>`).join("")}</div>`;
+    return `<div class="vstack">${backButton("Units", "go", "home")}
+      <div class="vstack" style="gap:4px"><h1 class="t28">Add a unit</h1><p class="body14" style="color:var(--secondary)">Questions come from your materials.</p></div>${journey(JOURNEY_ADD, 0)}
+      <div class="card vstack">
+        <div class="field"><label for="unit-name">Unit</label><input class="input" id="unit-name" value="${esc(s.name)}" placeholder="Unit" autocomplete="off"></div>
+        <div id="new-unit-library"></div>
+        <div class="fields2">${menu("unit-level", "Level", "level", ["Year 12 (VCE)", "First year", "Second year", "Third year", "Fourth year"])}${menu("unit-difficulty", "Difficulty", "difficulty", ["Steady", "Exam level", "Harder"])}</div>
+        <div class="field"><span>Topics</span>${chips("topics", ["Conduction", "Convection", "Radiation", "Heat exchangers"])}</div>
+        <div class="field"><span>Leave out</span>${chips("leave", ["Boiling", "Mass transfer"])}</div>
+        <div class="fields2">${menu("unit-exam", "Exam", "exam", ["Written · closed book", "Written · open book", "Online quiz"])}${menu("unit-allowed", "Allowed in the exam", "allowed", ["Calculator + formula sheet", "Calculator only", "Nothing"])}</div>
+        <div class="field"><label for="unit-date">Exam date</label><input class="input" type="date" id="unit-date" value="${iso(s.date)}" style="max-width:220px"></div>
+        <button class="btn primary block" data-act="newUnitNext">Next: add materials</button></div></div>`;
+  };
+  BIND.newUnit = () => {
+    const s = viewState.unit;
+    const matches = () => {
+      s.name = $("#unit-name").value;
+      const r = searchLibrary(s.name);
+      $("#new-unit-library").innerHTML = r.length ? `<div class="lib-match"><span class="hstack" style="gap:6px;color:var(--accent);font-size:13px;font-weight:600">${ic("s-books")}In the library for this unit</span>${r.map(it => `<div class="hstack" style="gap:8px"><span class="grow body14">${esc(it.title)}</span>${srcTag(it, false)}</div>`).join("")}<span class="cap">Add them next.</span></div>` : "";
+    };
+    $("#unit-name").addEventListener("input", matches);
+    $$("select[data-key]").forEach(el => el.addEventListener("change", () => { s[el.dataset.key] = el.value; }));
+    $("#unit-date").addEventListener("change", e => { if (e.target.valueAsDate) s.date = e.target.valueAsDate; });
+    matches();
+  };
+
+  // Settings from the menu (SettingsPage)
+  VIEWS.settings = () => `<div class="vstack">${backButton("Units", "go", "home")}<h1 class="t28" id="settings">Settings</h1>
+      <div class="card vstack" style="gap:8px"><span style="font-size:17px;font-weight:600">Account</span><span class="body14">Sign in with Apple before your first marking.</span><span class="sub">When you finish, Anthropic's AI marks your working. Nothing leaves your iPad before then.</span></div>
+      <label class="card hstack" style="cursor:pointer" id="settings-share"><span class="vstack grow" style="gap:4px"><span style="font-size:17px;font-weight:600">Share questions made from my materials</span><span class="sub">Others in your unit can practise them. Never your files, working, marks or name.</span></span><input type="checkbox" class="toggle" id="share-toggle" ${shareOn ? "checked" : ""} aria-label="Share questions made from my materials"></label>
+      <div class="card vstack" style="gap:8px"><span style="font-size:17px;font-weight:600">Units</span><span class="body14">One unit is free, with marking, help and solutions. Paid adds more units.</span></div>
+      <button class="btn block" style="color:var(--fix-text)" data-act="deleteAccount">Delete account</button></div>`;
+  BIND.settings = () => { $("#share-toggle").addEventListener("change", e => { shareOn = e.target.checked; }); };
+
+  // ---------- Alerts, sheets, popovers, the menu ----------
+  function closeLayer() { $("#layer").innerHTML = ""; }
+  function alertBox(title, message, buttons = [{ label: "OK" }]) {
+    const ordered = buttons.length === 2 ? [...buttons].sort((a, b) => (b.role === "cancel") - (a.role === "cancel")) : buttons;
+    const box = document.createElement("div");
+    box.className = "alert-scrim";
+    box.innerHTML = `<div class="alert" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><div class="body"><h2>${esc(title)}</h2>${message ? `<p>${esc(message)}</p>` : ""}</div>
+      <div class="buttons${ordered.length === 2 ? " two" : ""}">${ordered.map((b, i) => `<button data-alert="${i}" class="${b.role || ""}">${esc(b.label)}</button>`).join("")}</div></div>`;
+    $("#layer").appendChild(box);
+    $$("[data-alert]", box).forEach(el => el.addEventListener("click", () => { box.remove(); const b = ordered[Number(el.dataset.alert)]; b.action && b.action(); }));
+    const first = $("[data-alert]", box); first && first.focus && first.focus();
+  }
+  const sampleAlert = message => alertBox("Sample data", message);
+  function openSheet(title, body, dark = false, custom = false) {
+    $("#layer").innerHTML = `<div class="scrim" data-sheet-close></div><div class="sheet${dark ? " dark" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}">${custom ? "" : `<div class="navbar"><span></span><h2>${esc(title)}</h2><button class="done" data-sheet-close>Done</button></div>`}<div class="sheet-body">${body}</div></div>`;
+    $$("#layer [data-sheet-close]").forEach(el => el.addEventListener("click", closeLayer));
+  }
+  function openPopover(anchor, html, onClose) {
+    $("#layer").innerHTML = `<div class="scrim" style="background:transparent" data-pop-close></div><div class="pop" role="dialog">${html}</div>`;
+    const pop = $("#layer .pop"), r = anchor.getBoundingClientRect(), pr = pop.getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight;
+    let x, y;
+    if (r.right + 12 + pr.width < vw && r.width < 60 && r.height < 60 && r.left < vw / 2 && practiceWide()) { x = r.right + 12; y = Math.min(Math.max(8, r.top - 20), vh - pr.height - 8); }
+    else { x = Math.min(Math.max(8, r.left + r.width / 2 - pr.width / 2), vw - pr.width - 8); y = r.bottom + 10 + pr.height < vh ? r.bottom + 10 : Math.max(8, r.top - 10 - pr.height); }
+    pop.style.left = x + "px"; pop.style.top = y + "px";
+    $("#layer [data-pop-close]").addEventListener("click", () => { closeLayer(); onClose && onClose(); });
+    return pop;
+  }
+  function closeMenu() { $("#menu").hidden = true; $("#home-menu").setAttribute("aria-expanded", "false"); }
+  addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); if ($("#layer").innerHTML && !$("#layer .alert")) closeLayer(); } });
+
+  function solutionSheet(index) {
+    const q = QUESTIONS[index];
+    openSheet(q.title, `${q.steps.map((st, k) => `<div class="step"><p style="font-size:16px">${k + 1}. ${esc(st[0])}</p><button class="why-btn" data-why="${k}" aria-expanded="false">Why? ⌄</button><div class="why-text" hidden>${esc(st[1])}</div></div>`).join("")}
+      <p class="cap" style="margin-top:12px">Solutions add no marks.</p><button class="btn compact" style="margin-top:10px" data-solution-wrong>Report a mistake</button>`);
+    $$("#layer [data-why]").forEach(b => b.addEventListener("click", () => { const t = b.nextElementSibling; t.hidden = !t.hidden; b.textContent = t.hidden ? "Why? ⌄" : "Why? ⌃"; b.setAttribute("aria-expanded", String(!t.hidden)); }));
+    $("#layer [data-solution-wrong]").addEventListener("click", () => sampleAlert("With real marking, you say what's wrong and it's rechecked."));
+  }
+
+  // ---------- Actions ----------
+  const ACT = {
+    go: arg => go(arg),
+    menu: () => { const m = $("#menu"); m.hidden = !m.hidden; $("#home-menu").setAttribute("aria-expanded", String(!m.hidden)); },
+    resume: () => startOrResume(),
+    upgrade: () => upgradeSheet(),
+    planBy: arg => { viewState.plan.byDate = arg === "date"; render(); },
+    planDays: arg => { const s = viewState.plan; s.days = Math.min(120, Math.max(1, s.days + Number(arg))); render(); },
+    planStep: arg => { viewState.plan.step = arg; render(); },
+    planPick: arg => { const c = viewState.plan.chosen; if (c.has(arg)) c.delete(arg); else c.add(arg); render(); },
+    planMake: () => { const s = viewState.plan; s.step = coverage(s.chosen).some(c => !c.source) ? "notEnough" : "preparing"; s.prepared = 0; s.running = false; render(); },
+    alert: arg => sampleAlert(arg),
+    pickSet: arg => { viewState.setup.set = arg; render(); },
+    pickLevel: arg => { viewState.setup.level = arg; render(); },
+    setupStart: () => startPractice(0, viewState.setup.level, viewState.setup.timer),
+    solution: arg => solutionSheet(Number(arg)),
+    tryAgain: arg => { const e = historyEntries().find(x => x.id === arg); if (e && e.questionIndex != null) startPractice(e.questionIndex, run.level, run.timer); else go(`setup/${PRACTICE_UNIT}`); },
+    export: arg => exportEntry(historyEntries().find(x => x.id === arg)),
+    origin: arg => { viewState.origin = arg; render(); },
+    addSet: arg => { viewState.added.add(arg); viewState.relist && viewState.relist(); },
+    report: () => alertBox("Report this set?", "", [{ label: "Wrong answers", action: reported }, { label: "Shouldn't be shared", action: reported }, { label: "Cancel", role: "cancel" }]),
+    chip: arg => { const [k, v] = arg.split(":"); const set = viewState.unit[k]; set.has(v) ? set.delete(v) : set.add(v); viewState.unit.name = $("#unit-name").value; render(); },
+    newUnitNext: () => alertBox("Sample data", "Nothing is saved. Next: add materials.", [{ label: "OK", action: () => go(`upload/${PRACTICE_UNIT}/new`) }]),
+    deleteAccount: () => alertBox("Delete account?", "Your units, working and marks are deleted. This can't be undone.", [{ label: "Delete", role: "destructive", action: () => sampleAlert("Nothing was deleted.") }, { label: "Cancel", role: "cancel" }])
+  };
+  function reported() { sampleAlert("Nothing was sent."); }
+  document.addEventListener("click", e => {
+    if (!e.target.closest || (!e.target.closest(".menu-wrap") && !$("#menu").hidden)) closeMenu();
+    const el = e.target.closest && e.target.closest("[data-act]");
+    if (!el || el.disabled) return;
+    const f = ACT[el.dataset.act] || PACT[el.dataset.act];
+    if (f) { e.preventDefault(); f(el.dataset.arg, el); }
+  });
+
+  // Export: the marked pages as images. In claude.ai the viewer's save asks first; elsewhere the
+  // browser's share sheet, as on iPad, or a plain download.
+  let downloadsReady = null;
+  const downloadsNS = () => downloadsReady || (downloadsReady = window.claude && typeof window.claude.use === "function"
+    ? Promise.resolve(window.claude.use("downloads")).catch(() => null) : Promise.resolve(null));
+  const imageBlob = src => { const bin = atob(src.split(",")[1]); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return new Blob([bytes], { type: "image/png" }); };
+  async function exportEntry(e) {
+    if (!e || !e.images.length) { alertBox("Sample entry", "Export works on questions you practise."); return; }
+    const names = e.images.map((_, i) => `${e.title}${e.images.length > 1 ? ` page ${i + 1}` : ""}.png`);
+    const downloads = await downloadsNS();
+    if (downloads) {
+      for (let i = 0; i < e.images.length; i++) {
+        try { await downloads.save({ filename: names[i], data: imageBlob(e.images[i]) }); }
+        catch (err) { if (!err || err.code !== "declined") sampleAlert("This view couldn't save it. On iPad, Export opens the share sheet."); return; }
+      }
+      return;
+    }
+    try {
+      const files = e.images.map((src, i) => new File([imageBlob(src)], names[i], { type: "image/png" }));
+      if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: e.title }); return; }
+      e.images.forEach((src, i) => { const a = document.createElement("a"); a.href = src; a.download = names[i]; document.body.appendChild(a); a.click(); a.remove(); });
+    } catch (err) { if (!(err && err.name === "AbortError")) sampleAlert("This browser couldn't share it. On iPad, Export opens the share sheet."); }
+  }
+  downloadsNS();
+
+  // ======================================================================================
+  // Practice (PracticeScreen.swift) and the paper (InkCanvasView, GridView, CanvasSession)
+  // ======================================================================================
+  const PAGE_W = 768, PAGE_H = 1088, GRID = 28, MAX_PAGES = 20, FOOTER = 160, ZOOM_MAX = 3;
+  const gridMargin = len => { const c = Math.floor(len / GRID); return Math.floor((len - c * GRID) / 2); };
+  const COL0 = gridMargin(PAGE_W), ROW0 = gridMargin(PAGE_H);
+  const practiceWide = () => innerWidth >= 1000;
+
+  function inkFor(q) {
+    if (!INK[q.id]) INK[q.id] = { strokes: q.id === QUESTIONS[0].id ? sampleWorking() : [], pages: 1, undo: [], redo: [], version: 0, view: null };
+    return INK[q.id];
+  }
+  function newScreen(q) {
+    return { qid: q.id, q, showToolSheet: false, helpShown: false, helpMessage: null, checking: false, finishing: false,
+      highlights: [], selection: [], ruler: null, pasteOffered: false, justCopied: false, clipboard: null, status: "Saved on iPad" };
+  }
+  function ensureScreen() { const q = current(); if (!screen || screen.qid !== q.id) screen = newScreen(q); return screen; }
+
+  function renderPractice() {
+    const s = ensureScreen(), q = s.q, wide = practiceWide(), left = tools.hand === "left";
+    const rail = v => `<div class="rail${v ? " v" : ""}" id="rail">${railButtons()}</div>`;
+    const panel = `<section class="qpanel" aria-label="Question">
+        <div class="qscroll"><div class="qcontent" id="qcontent"></div>${wide ? "" : `<div class="qfade"></div>`}</div>
+        <div class="qcontrols ${wide ? "wide" : "narrow"}" id="qcontrols"></div></section>`;
+    const paper = `<div class="paper-col">${wide ? "" : `<div class="tools-row${left ? " left-hand" : ""}">${rail(false)}</div>`}
+        <div class="paper" id="paper" aria-label="Your working"><canvas id="ink"></canvas>
+          ${wide ? `<div class="rail-overlay${left ? " left-hand" : ""}">${rail(true)}</div>` : ""}
+          <div class="paper-empty" id="paper-empty">Write with Apple Pencil</div>
+          <div class="selbar" id="selbar" hidden></div>
+          <div class="clue-note" id="practice-clue-note" role="note" hidden></div>
+          <button class="clue-pin" id="practice-clue-pin" data-act="clueShow" aria-label="Show clue" hidden>${ic("s-bulb")}</button>
+          <button class="ltext" id="selection-paste" hidden data-act="paste">Paste</button>
+          <button class="ltext" id="sheet-add-page" hidden data-act="addPageAtEnd">Add page</button>
+          <span class="limit" id="page-limit" hidden>Up to ${MAX_PAGES} pages per question</span>
+          <div class="pz" id="pz" style="${wide ? (left ? "right:88px" : "left:88px") : ""}"></div></div></div>`;
+    $("#practice").innerHTML = `<header class="p-head">
+        <button class="p-back" id="practice-home" data-act="practiceBack">${ic("s-chev-l")}SEM202</button>
+        <span class="brand"><svg><use href="#logo"/></svg><span>StudyShark</span></span>
+        <span class="grow"></span>
+        ${run.timer ? `<span class="p-timer" id="practice-timer" role="timer" aria-label="Time">${ic("s-timer")}<span id="timer-text">${clockText(elapsed())}</span></span>` : ""}
+        <span class="p-status" id="save-status">${s.status}</span>
+        <button class="sq" id="practice-settings" data-act="practiceSettings" aria-label="Settings"><svg><use href="#t-settings"/></svg></button></header>
+      <div class="p-body${wide ? " wide" : ""}">${wide && left ? paper + panel : panel + paper}</div>
+      ${s.finishing ? `<div class="busy" id="practice-marking"><div class="box"><span class="spin" style="width:26px;height:26px"></span>Marking…</div></div>` : ""}`;
+    renderPanel();
+    mountPaper();
+    tickTimer();
+  }
+  let timerTick = null;
+  function tickTimer() {
+    clearInterval(timerTick); timerTick = null;
+    if (!run.timer || !practising || typeof setInterval !== "function") return;
+    timerTick = setInterval(() => { const t = $("#timer-text"); if (!t || !practising) { clearInterval(timerTick); timerTick = null; return; } t.textContent = clockText(elapsed()); }, 1000);
+  }
+
+  function renderPanel() {
+    const s = screen, q = s.q, wide = practiceWide();
+    const help = !s.helpShown ? "" : `<div class="helpcard" id="practice-help-result"><span class="hl">${ic(LEVELS[run.level].symbol)}${LEVELS[run.level].label} · Sample</span>
+        ${s.helpMessage ? `<span>${esc(s.helpMessage)}</span>` : s.checking ? `<span style="color:var(--secondary)">Looking at your working…</span>`
+          : `<span>${run.level === "clue" ? "Clue is on your page." : "Check the highlighted step."}</span>${run.level === "workings" ? q.steps.map((st, i) => `<span class="vstack" style="gap:3px"><span style="font-weight:500">${i + 1}. ${esc(st[0])}</span><span class="sub">${esc(st[1])}</span></span>`).join("") : ""}<span class="cap">Marked when you finish.</span>`}</div>`;
+    $("#qcontent").innerHTML = (s.showToolSheet
+      ? `<div class="vstack" style="gap:14px"><h2 class="ts-h">Tool Sheet</h2>${TOOL_SHEET.map(([h, lines]) => `<div class="ts-sec"><h3>${esc(h)}</h3>${lines.map(l => `<p>${esc(l)}</p>`).join("")}</div>`).join("")}<p class="cap">Formulas only.</p></div>`
+      : `<p class="q-pos" id="question-position">${position(q)}</p><p class="q-origin">${esc(q.origin)}</p><h1 class="q-title">${esc(q.title)}</h1><p class="q-prompt">${esc(q.prompt)}</p>${wide ? `<button class="link" id="question-source" data-act="source">Source</button>` : ""}`) + help;
+    const busy = s.checking || s.finishing;
+    const b = (title, icon, id, act, disabled = false) => `<button class="sbtn" id="${id}" data-act="${act}" ${disabled ? "disabled" : ""}>${ic(icon)}${esc(title)}</button>`;
+    const toolsPair = b(s.showToolSheet ? "Question" : "Tool Sheet", s.showToolSheet ? "s-doc" : "s-docplain", "practice-tool-sheet", "toggleToolSheet")
+      + (run.level !== "onMyOwn" ? b(LEVELS[run.level].label, LEVELS[run.level].symbol, "practice-help-level", "help", busy) : "");
+    const moves = b("Finish", "s-flag-check", "practice-finish", "finish", busy) + b("Next", "s-chev-r", "practice-next", "next", !hasNext() || busy);
+    $("#qcontrols").innerHTML = wide ? `<div class="row2">${toolsPair}</div><div class="row2">${moves}</div>`
+      : `${toolsPair}${moves}<span class="grow"></span><button class="link" id="question-source" data-act="source">Source</button>`;
+  }
+
+  function railButtons() {
+    const t = tools.selected, ct = colourTool(), tt = thicknessTool(), c = colourOf(ct);
+    const tool = (k, icon, label) => `<button class="rbtn${t === k ? " on" : ""}" id="tool-${k}" data-act="tool" data-arg="${k}" aria-label="${label}" aria-pressed="${t === k}"><svg><use href="#${icon}"/></svg></button>`;
+    const ink = paperInk();
+    const mmValue = tt === "eraser" ? tools.eraserMM : tt ? tools[tt].mm : tools[ct].mm;
+    return tool("pen", "t-pen", "Pen") + tool("eraser", "t-eraser", "Eraser") + tool("lasso", "t-lasso", "Select") + tool("highlighter", "t-highlighter", "Highlighter")
+      + `<button class="rbtn${screen && screen.ruler ? " on" : ""}" id="tool-ruler" data-act="ruler" aria-label="Ruler" aria-pressed="${!!(screen && screen.ruler)}"><svg><use href="#t-ruler"/></svg></button>`
+      + `<button class="rbtn" id="undo" data-act="undo" aria-label="Undo" ${ink && ink.undo.length ? "" : "disabled"}><svg><use href="#t-undo"/></svg></button>`
+      + `<button class="rbtn" id="redo" data-act="redo" aria-label="Redo" ${ink && ink.redo.length ? "" : "disabled"}><svg><use href="#t-redo"/></svg></button>`
+      + `<button class="rbtn plain" id="ink-colour" data-act="colourPanel" aria-label="Ink colour" ${t === "pen" || t === "highlighter" ? "" : "disabled"}>${t === "eraser" ? `<span class="swatch erasing"></span>` : `<span class="swatch" style="background:${c[2]}"></span>`}</button>`
+      + `<button class="rbtn plain" id="stroke-width" data-act="thicknessPanel" aria-label="${tt === "eraser" ? "Eraser size" : "Thickness"}" ${tt ? "" : "disabled"}><span class="mm">${mmText(mmValue)}</span></button>`;
+  }
+  const paperInk = () => screen ? inkFor(screen.q) : null;
+  function refreshRail() { $$("#rail").forEach(r => { r.innerHTML = railButtons(); }); }
+
+  // Practice actions
+  const PACT = {
+    practiceBack: () => { pauseTimer(); practising = false; go(`unit/${PRACTICE_UNIT}/practice`); },
+    practiceSettings: () => practiceSettings(),
+    clueHide: () => { screen.clueHidden = true; placeClue(); },
+    clueShow: () => { screen.clueHidden = false; placeClue(); },
+    source: () => openSheet("Source", `<p style="font-size:17px">${esc(screen.q.source)}</p>`),
+    toggleToolSheet: () => { screen.showToolSheet = !screen.showToolSheet; renderPanel(); },
+    help: () => {
+      const s = screen;
+      s.showToolSheet = false; s.helpShown = true; s.clueHidden = false; recordHelp(s.qid);
+      if (s.checking) return;
+      s.checking = true; s.helpMessage = null; renderPanel();
+      later(() => {
+        s.checking = false;
+        const lines = lineRegions(paperInk().strokes);
+        if (!lines.length) { s.helpMessage = "Write some working first."; }
+        else {
+          // Sample help (CanvasSession.highlightSteps): the last of the near-widest written lines.
+          const widest = Math.max(...lines.map(l => l.w));
+          const step = lines.filter(l => l.w >= widest * 0.4).slice(-1)[0];
+          s.highlights = step ? [step] : [];
+          s.helpVersion = paperInk().version;
+          s.helpMessage = s.highlights.length ? null : "Nothing to check here.";
+        }
+        if (screen === s && practising) { renderPanel(); draw(); }
+      }, 450);
+    },
+    next: () => markQuietly(() => { runNext(); if (practising) renderPractice(); }),
+    finish: () => {
+      screen.finishing = true; renderPractice();
+      markQuietly(() => {
+        pauseTimer();
+        screen.finishing = false;
+        reviewSummary = summary();
+        QUESTIONS.slice(0, run.furthest + 1).forEach(q => { LEVEL_HISTORY[q.id] = run.level; });
+        go("finished");
+      }, 900);
+    },
+    tool: arg => { screen.pasteOffered = false; selectTool(arg); if (arg !== "lasso") clearSelection(); refreshRail(); updateOverlays(); draw(); },
+    ruler: () => { screen.ruler = screen.ruler ? null : { cx: P.W / 2, cy: P.H * 0.42, angle: 0 }; refreshRail(); draw(); },
+    undo: () => { const ink = paperInk(); if (!ink.undo.length) return; ink.redo.push(snap(ink)); restore(ink, ink.undo.pop()); changed(ink); },
+    redo: () => { const ink = paperInk(); if (!ink.redo.length) return; ink.undo.push(snap(ink)); restore(ink, ink.redo.pop()); changed(ink); },
+    colourPanel: (_, el) => colourPanel(el),
+    thicknessPanel: (_, el) => thicknessPanel(el),
+    pagesPanel: (_, el) => pagesPanel(el),
+    prevPage: () => goToPage(activePage() - 1),
+    nextPage: () => goToPage(activePage() + 1),
+    addPage: () => addPage(),
+    addPageAtEnd: () => addPage(),
+    fit: () => { zoomTo(fittedZoom()); },
+    selCopy: () => { const s = screen; s.clipboard = s.selection.map(cloneStroke); s.justCopied = true; s.pasteOffered = true; updateOverlays(); later(() => { s.justCopied = false; if (screen === s) updateOverlays(); }, 1200); },
+    selDuplicate: () => { const ink = paperInk(), copies = screen.selection.map(st => shiftStroke(st, 24, 24)); commit(ink, [...ink.strokes, ...copies]); screen.selection = copies; updateOverlays(); draw(); },
+    selDelete: () => { const ink = paperInk(), gone = new Set(screen.selection); commit(ink, ink.strokes.filter(st => !gone.has(st))); screen.selection = []; updateOverlays(); draw(); },
+    selDone: () => { clearSelection(); },
+    paste: () => { const s = screen, ink = paperInk(); if (!s.clipboard) return; const copies = s.clipboard.map(st => shiftStroke(st, 24, 24)); s.clipboard = copies.map(cloneStroke); commit(ink, [...ink.strokes, ...copies]); s.selection = copies; s.pasteOffered = false; updateOverlays(); draw(); }
+  };
+
+  function practiceSettings() {
+    const handBtn = (k, label) => `<button class="hand${tools.hand === k ? " on" : ""}" id="hand-${k}" data-hand="${k}" aria-pressed="${tools.hand === k}">${tools.hand === k ? `<svg><use href="#s-check"/></svg>` : ""}${label}</button>`;
+    const toggle = (id, label, on) => `<label class="setting" for="${id}"><span class="grow">${label}</span><input type="checkbox" class="toggle" id="${id}" ${on ? "checked" : ""}></label>`;
+    openSheet("Settings", `<div class="hstack" style="margin-bottom:24px;align-items:center"><span class="vstack grow" style="gap:4px"><span class="cap" style="color:var(--accent);font-size:11px">YOUR IPAD</span><h2 class="t28">Settings</h2></span><button class="btn" style="min-height:44px;font-size:14px;font-weight:400" data-sheet-close id="settings-done">Done</button></div>
+      <div class="vstack" style="gap:20px">
+        <div class="panel"><h2>Writing</h2><span class="body14">Writing hand</span><div class="hstack" style="gap:8px;flex-wrap:wrap">${handBtn("right", "Right-handed")}${handBtn("left", "Left-handed")}</div>
+          <div class="divider"></div><span class="body14">Shapes</span><span class="cap">Draw a shape and hold the Pencil still to neaten it.</span>
+          ${toggle("settings-snap-grid", "Snap shapes to the grid", tools.snap)}<div class="divider"></div>${toggle("settings-return-after-erasing", "Return to pen or highlighter after erasing", tools.returnAfter)}</div>
+        <div class="panel"><h2>Account</h2>${signedIn ? `<div class="hstack"><span class="grow body14">Signed in with Apple</span><button class="btn" style="min-height:44px;font-size:14px;font-weight:400" id="settings-sign-out">Sign out</button></div>` : `<span class="cap" style="font-size:13px">Not signed in.</span>`}</div>
+        <div class="panel"><h2>Saved working</h2><span class="cap">Use this if your page doesn't look right.</span><button class="btn back" style="min-height:44px;font-size:14px;font-weight:400" id="settings-reopen" data-sheet-close>Reload saved working</button></div>
+      </div>`, true, true);
+    $$("#layer [data-hand]").forEach(b => b.addEventListener("click", () => { tools.hand = b.dataset.hand; renderPractice(); practiceSettings(); }));
+    $("#settings-snap-grid").addEventListener("change", e => { tools.snap = e.target.checked; });
+    $("#settings-return-after-erasing").addEventListener("change", e => { tools.returnAfter = e.target.checked; });
+    const out = $("#settings-sign-out"); out && out.addEventListener("click", () => { signedIn = false; practiceSettings(); });
+    $("#settings-reopen").addEventListener("click", () => { draw(); });
+  }
+
+  function colourPanel(el) {
+    const tool = colourTool(), list = tool === "highlighter" ? MARKER : PEN;
+    const pop = openPopover(el, `<h2>${tool === "pen" ? "Pen" : "Highlighter"} colour</h2><div class="swatches">${list.map(c => `<button class="${tools[tool].color === c[0] ? "on" : ""}" id="color-${c[0]}" data-c="${c[0]}" aria-label="${c[1]}" aria-pressed="${tools[tool].color === c[0]}"><i style="background:${c[2]}"></i></button>`).join("")}</div>`);
+    $$("[data-c]", pop).forEach(b => b.addEventListener("click", () => { tools[tool].color = b.dataset.c; refreshRail(); colourPanel($("#ink-colour")); }));
+  }
+  function thicknessPanel(el) {
+    const tool = thicknessTool(); if (!tool) return;
+    const range = RANGES[tool], value = tool === "eraser" ? tools.eraserMM : tools[tool].mm;
+    const colour = tool === "eraser" ? null : colourOf(tool)[2];
+    const title = tool === "eraser" ? "Eraser size" : `${tool === "pen" ? "Pen" : "Highlighter"} thickness`;
+    // The preview line or circle at its real size.
+    const preview = v => { const pts = v * PT_PER_MM, d = Math.min(Math.max(pts, 4), 56);
+      return tool === "eraser" ? `<i style="display:block;width:${d}px;height:${d}px;border-radius:50%;background:rgba(196,178,255,.3);border:1.5px solid rgba(196,178,255,.75)"></i>`
+        : `<i style="display:block;width:140px;height:${Math.max(1, pts)}px;border-radius:99px;background:${colour}"></i>`; };
+    const pop = openPopover(el, `<h2>${title}</h2><div class="thick"><span class="pv">${preview(value)}</span><span class="mmv" style="font-size:15px;font-weight:600;font-variant-numeric:tabular-nums">${mmText(value)} mm</span></div>
+      <input type="range" class="range" min="0" max="${range.length - 1}" step="1" value="${Math.max(0, range.indexOf(value))}" aria-label="${title}" aria-valuetext="${mmText(value)} millimetres">
+      <div class="hstack cap"><span class="grow">${mmText(range[0])}</span><span>${mmText(range[range.length - 1])}</span></div>`);
+    $(".range", pop).addEventListener("input", e => {
+      const v = range[Number(e.target.value)];
+      if (tool === "eraser") tools.eraserMM = v; else tools[tool].mm = v;
+      $(".pv", pop).innerHTML = preview(v); $(".mmv", pop).textContent = `${mmText(v)} mm`;
+      e.target.setAttribute("aria-valuetext", `${mmText(v)} millimetres`);
+      refreshRail();
+    });
+  }
+  function pagesPanel(el) {
+    const ink = paperInk(), active = activePage();
+    const pop = openPopover(el, `<h2>Pages</h2><div class="vstack" style="gap:4px;max-height:420px;overflow:auto">${Array.from({ length: ink.pages }, (_, i) => `<button class="pagerow${i === active ? " on" : ""}" id="page-row-${i + 1}" data-page="${i}"><canvas width="108" height="154"></canvas><span class="body14" style="${i === active ? "color:var(--accent);font-weight:600" : ""}">Page ${i + 1}</span></button>`).join("")}</div>
+      ${ink.pages < MAX_PAGES ? `<button class="btn block" style="min-height:44px;font-size:14px;margin-top:10px" id="pages-add">${ic("s-plus")}Add page</button>` : `<p class="cap" style="text-align:center;padding:12px 0">Up to ${MAX_PAGES} pages per question</p>`}
+      <div class="divider" style="margin:12px 0"></div><p class="sub">Page ${active + 1}</p>
+      <div class="hstack" style="gap:8px;margin-top:8px"><button class="btn grow" style="min-height:44px;font-size:14px;font-weight:400" id="page-clear" ${pageStrokes(ink, active).length ? "" : "disabled"}>Clear page</button><button class="btn grow" style="min-height:44px;font-size:14px;font-weight:400;color:var(--destructive)" id="page-delete" ${ink.pages < 2 ? "disabled" : ""}>Delete page</button></div>`);
+    pop.style.width = "340px";
+    $$("[data-page]", pop).forEach(b => { thumb($("canvas", b), ink, Number(b.dataset.page)); b.addEventListener("click", () => { closeLayer(); goToPage(Number(b.dataset.page)); }); });
+    const add = $("#pages-add", pop); add && add.addEventListener("click", () => { closeLayer(); addPage(); });
+    $("#page-clear", pop).addEventListener("click", () => { const keep = new Set(pageStrokes(ink, active)); commit(ink, ink.strokes.filter(st => !keep.has(st))); closeLayer(); draw(); });
+    $("#page-delete", pop).addEventListener("click", () => alertBox(`Delete page ${active + 1}?`, "This can't be undone.", [{ label: "Delete", role: "destructive", action: () => deletePage(active) }, { label: "Cancel", role: "cancel" }]));
+  }
+
+  // Marks the working when moving on or finishing, without showing it (CanvasSession.markQuietly).
+  function markQuietly(done, minWait = 0) {
+    const s = screen, ink = paperInk(), last = latestCheck(s.qid);
+    if (s.checking) { done(); return; }
+    const lines = lineRegions(ink.strokes);
+    if ((last && last.version === ink.version && last.inkID === ink) || !lines.length) { done(); return; }
+    s.checking = true; renderPanel();
+    later(() => {
+      s.checking = false;
+      // StudySharkCore SampleMarking: with two or more written regions, the last criterion gets 0.
+      const missLast = s.q.rubric.length >= 2 && lines.length >= 2;
+      const lineMarks = s.q.rubric.map(([, title, max], i) => ({ title, mark: missLast && i === s.q.rubric.length - 1 ? 0 : max, max }));
+      (CHECKS[s.qid] ||= []).push({ total: lineMarks.reduce((a, l) => a + l.mark, 0), maximum: lineMarks.reduce((a, l) => a + l.max, 0), lines: lineMarks,
+        date: Date.now(), version: ink.version, inkID: ink, images: pageImages(ink) });
+      done();
+    }, Math.max(minWait, 600));
+  }
+
+  // ---------- The paper engine ----------
+  const P = { canvas: null, ctx: null, W: 0, H: 0, dpr: 1, zoom: 1, ox: 0, oy: 0, railL: 0, railR: 0 };
+  let paperObserver = null;
+  function mountPaper() {
+    const paper = $("#paper"), canvas = $("#ink");
+    P.canvas = canvas; P.ctx = canvas.getContext ? canvas.getContext("2d") : null;
+    const wide = practiceWide(), left = tools.hand === "left";
+    P.railL = wide && !left ? 76 : 0; P.railR = wide && left ? 76 : 0;
+    sizePaper(true);
+    if (paperObserver) paperObserver.disconnect();
+    if (typeof ResizeObserver === "function") { paperObserver = new ResizeObserver(() => { sizePaper(false); }); paperObserver.observe(paper); }
+    paper.addEventListener("pointerdown", onDown);
+    paper.addEventListener("pointermove", onMove);
+    paper.addEventListener("pointerup", onUp);
+    paper.addEventListener("pointercancel", onUp);
+    paper.addEventListener("wheel", onWheel, { passive: false });
+    updateOverlays();
+  }
+  function sizePaper(restore) {
+    const paper = $("#paper"); if (!paper || !P.canvas) return;
+    const r = paper.getBoundingClientRect ? paper.getBoundingClientRect() : { width: 0, height: 0 };
+    const W = Math.round(r.width) || 600, H = Math.round(r.height) || 600;
+    const changedSize = W !== P.W || H !== P.H;
+    P.W = W; P.H = H; P.dpr = Math.min(window.devicePixelRatio || 1, 3);
+    P.canvas.width = Math.round(W * P.dpr); P.canvas.height = Math.round(H * P.dpr);
+    const ink = paperInk();
+    if (restore && ink.view) { P.zoom = ink.view.zoom; P.ox = ink.view.ox; P.oy = ink.view.oy; }
+    else if (restore || (changedSize && !ink.view)) { P.zoom = fittedZoom(); const ins = insets(); P.ox = -ins.left; P.oy = -ins.top; }
+    else if (changedSize) { const fz = fittedZoom(); if (Math.abs(P.zoom - fz) < 0.02 || P.zoom < fz) P.zoom = fz; }
+    clampOffset(); saveView(); draw();
+  }
+  function fittedZoom() { const avail = Math.max(P.W - P.railL - P.railR, 1); return Math.min(Math.max(avail / PAGE_W, Math.min(0.75, avail / PAGE_W)), 1); }
+  const sheetH = ink => PAGE_H * ink.pages;
+  function insets() {
+    const ink = paperInk(), w = PAGE_W * P.zoom, h = sheetH(ink) * P.zoom + FOOTER;
+    const avail = Math.max(P.W - P.railL - P.railR, 1), spareX = Math.max(0, (avail - w) / 2), y = Math.max(0, (P.H - h) / 2);
+    return { left: P.railL + spareX, right: P.railR + spareX, top: y, bottom: y, w, h };
+  }
+  function clampOffset() {
+    const ins = insets();
+    const maxX = Math.max(-ins.left, ins.w + ins.right - P.W), maxY = Math.max(-ins.top, ins.h + ins.bottom - P.H);
+    P.ox = Math.min(Math.max(P.ox, -ins.left), maxX); P.oy = Math.min(Math.max(P.oy, -ins.top), maxY);
+  }
+  function saveView() { const ink = paperInk(); if (ink) ink.view = { zoom: P.zoom, ox: P.ox, oy: P.oy }; }
+  function zoomTo(z, cx = P.W / 2, cy = P.H / 2) {
+    const old = P.zoom; z = Math.min(Math.max(z, Math.min(0.75, fittedZoom())), ZOOM_MAX);
+    const sx = (cx + P.ox) / old, sy = (cy + P.oy) / old;
+    P.zoom = z; P.ox = sx * z - cx; P.oy = sy * z - cy;
+    if (Math.abs(z - fittedZoom()) < 1e-6) { P.ox = -insets().left; }
+    clampOffset(); saveView(); updateOverlays(); draw();
+  }
+  const toSheet = (vx, vy) => [(vx + P.ox) / P.zoom, (vy + P.oy) / P.zoom];
+  const toView = (sx, sy) => [sx * P.zoom - P.ox, sy * P.zoom - P.oy];
+  const activePage = () => { const ink = paperInk(); return Math.min(Math.max(Math.floor(((P.H / 2 + P.oy) / P.zoom) / PAGE_H), 0), ink.pages - 1); };
+  function goToPage(i) { const ink = paperInk(); i = Math.min(Math.max(i, 0), ink.pages - 1); P.oy = i * PAGE_H * P.zoom; clampOffset(); saveView(); updateOverlays(); draw(); }
+  function addPage() { const ink = paperInk(); if (ink.pages >= MAX_PAGES) return; commit(ink, ink.strokes, ink.pages + 1); goToPage(ink.pages - 1); }
+  function deletePage(p) {
+    const ink = paperInk(); if (ink.pages < 2) return;
+    const strokes = ink.strokes.filter(st => pageOf(st) !== p).map(st => pageOf(st) > p ? shiftStroke(st, 0, -PAGE_H) : st);
+    commit(ink, strokes, ink.pages - 1); clampOffset(); draw();
+  }
+  const pageOf = st => { const ink = paperInk(); return Math.min(Math.max(Math.floor(((st.box[1] + st.box[3]) / 2) / PAGE_H), 0), ink.pages - 1); };
+  const pageStrokes = (ink, p) => ink.strokes.filter(st => pageOf(st) === p);
+
+  // Strokes: points in sheet coordinates; width in points; box = [minX, minY, maxX, maxY].
+  function boxOf(pts) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, y] of pts) { if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; } return [a, b, c, d]; }
+  const makeStroke = (tool, color, width, pts) => ({ tool, color, width, pts, box: boxOf(pts) });
+  const cloneStroke = st => makeStroke(st.tool, st.color, st.width, st.pts.map(p => [p[0], p[1]]));
+  const shiftStroke = (st, dx, dy) => makeStroke(st.tool, st.color, st.width, st.pts.map(p => [p[0] + dx, p[1] + dy]));
+  function resample(pts, gap = 1.5) {
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = out[out.length - 1], [x1, y1] = pts[i], d = Math.hypot(x1 - x0, y1 - y0);
+      const n = Math.floor(d / gap);
+      for (let k = 1; k <= n; k++) out.push([x0 + (x1 - x0) * k / (n + 1), y0 + (y1 - y0) * k / (n + 1)]);
+      if (d > 0.01) out.push([x1, y1]);
+    }
+    return out;
+  }
+  const snap = ink => ({ strokes: ink.strokes, pages: ink.pages });
+  function restore(ink, st) { ink.strokes = st.strokes; ink.pages = st.pages; screen.selection = []; }
+  function commit(ink, strokes, pages = ink.pages) { ink.undo.push(snap(ink)); ink.redo = []; ink.strokes = strokes; ink.pages = pages; changed(ink); }
+  function changed(ink) {
+    ink.version++;
+    const s = screen; s.status = "Saving…";
+    const label = $("#save-status"); if (label) label.textContent = s.status;
+    later(() => { s.status = "Saved on iPad"; const l = $("#save-status"); if (l && screen === s) l.textContent = s.status; }, 450);
+    clampOffset(); refreshRail(); updateOverlays(); draw();
+  }
+  function clearSelection() { if (!screen) return; screen.selection = []; updateOverlays(); draw(); }
+
+  // Lines of writing, top to bottom, as the checking capture groups them.
+  function lineRegions(strokes) {
+    const lines = [];
+    for (const st of strokes.filter(s => s.tool === "pen").sort((a, b) => a.box[1] - b.box[1])) {
+      const [x0, y0, x1, y1] = st.box, h = Math.max(y1 - y0, 1);
+      let line = lines.find(l => Math.min(y1, l.y1) - Math.max(y0, l.y0) >= 0.4 * Math.min(h, l.y1 - l.y0) || (h < 8 && (y0 + y1) / 2 >= l.y0 - 4 && (y0 + y1) / 2 <= l.y1 + 4));
+      if (!line) { line = { x0, y0, x1, y1 }; lines.push(line); }
+      else { line.x0 = Math.min(line.x0, x0); line.y0 = Math.min(line.y0, y0); line.x1 = Math.max(line.x1, x1); line.y1 = Math.max(line.y1, y1); }
+    }
+    return lines.sort((a, b) => a.y0 - b.y0).map(l => ({ x: l.x0, y: l.y0, w: l.x1 - l.x0, h: l.y1 - l.y0 }));
+  }
+
+  // ---------- Drawing (GridView.draw, then ink) ----------
+  let drawQueued = false;
+  function draw() { if (drawQueued) return; drawQueued = true; frame(() => { drawQueued = false; drawNow(); }); }
+  function strokePath(ctx, st, z, ox, oy) {
+    const pts = st.pts, lw = Math.max(st.width * z, 0.6);
+    ctx.lineWidth = lw; ctx.strokeStyle = st.color; ctx.fillStyle = st.color;
+    if (pts.length === 1) { ctx.beginPath(); ctx.arc(pts[0][0] * z - ox, pts[0][1] * z - oy, lw / 2, 0, Math.PI * 2); ctx.fill(); return; }
+    ctx.beginPath(); ctx.moveTo(pts[0][0] * z - ox, pts[0][1] * z - oy);
+    for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; ctx.quadraticCurveTo(pts[i][0] * z - ox, pts[i][1] * z - oy, mx * z - ox, my * z - oy); }
+    const l = pts[pts.length - 1]; ctx.lineTo(l[0] * z - ox, l[1] * z - oy); ctx.stroke();
+  }
+  function drawInk(ctx, strokes, z, ox, oy, skip) {
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (const st of strokes) {
+      if (skip && skip.has(st)) continue;
+      ctx.globalCompositeOperation = st.tool === "highlighter" ? "multiply" : "source-over";
+      ctx.globalAlpha = st.tool === "highlighter" ? 0.85 : 1;
+      strokePath(ctx, st, z, ox, oy);
+    }
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  }
+  function drawNow() {
+    const ctx = P.ctx; if (!screen) return; if (!ctx) { placeClue(); return; }
+    const ink = paperInk(), z = P.zoom, dpr = P.dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#E3E2DF"; ctx.fillRect(0, 0, P.W, P.H);
+    const page = { x: -P.ox, y: -P.oy, w: PAGE_W * z, h: sheetH(ink) * z };
+    const vx0 = Math.max(page.x, 0), vy0 = Math.max(page.y, 0), vx1 = Math.min(page.x + page.w, P.W), vy1 = Math.min(page.y + page.h, P.H);
+    if (vx1 > vx0 && vy1 > vy0) {
+      ctx.fillStyle = "#F9F8F4"; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
+      ctx.save(); ctx.beginPath(); ctx.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.clip();
+      if (GRID * z >= 3) {
+        const crisp = v => (Math.round(v * dpr) + (dpr % 2 ? 0.5 : 0)) / dpr;
+        ctx.strokeStyle = "#EAE7E2"; ctx.lineWidth = Math.max(2 / dpr, 0.75); ctx.beginPath();
+        for (let x = COL0; x <= PAGE_W; x += GRID) { const vx = crisp(page.x + x * z); if (vx < vx0 - 1 || vx > vx1 + 1) continue; ctx.moveTo(vx, vy0); ctx.lineTo(vx, vy1); }
+        const top = (vy0 - page.y) / z - 1, bottom = (vy1 - page.y) / z + 1;
+        for (let k = Math.max(0, Math.ceil((top - ROW0) / GRID)); ROW0 + k * GRID <= bottom; k++) { const vy = crisp(page.y + (ROW0 + k * GRID) * z); ctx.moveTo(vx0, vy); ctx.lineTo(vx1, vy); }
+        ctx.stroke();
+      }
+      // Help bands sit on the paper, behind the ink, and the eraser never reaches them.
+      for (const b of screen.highlights) {
+        const x = page.x + b.x * z - 8 * z, y = page.y + b.y * z - 5 * z, w = b.w * z + 16 * z, h = b.h * z + 10 * z, r = 8 * z;
+        ctx.fillStyle = "#FDECD6"; ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.fill();
+        ctx.strokeStyle = "#DE9648"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 6 * z, y + h - 1); ctx.lineTo(x + w - 6 * z, y + h - 1); ctx.stroke();
+      }
+      // Page breaks: a soft dashed line and the next page's number.
+      ctx.strokeStyle = "#C4BCE4"; ctx.lineWidth = 1; ctx.setLineDash([6, 5]); ctx.fillStyle = "#8C86A6"; ctx.font = "500 11px Inter, -apple-system, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "top";
+      for (let n = 1; n < ink.pages; n++) { const y = page.y + n * PAGE_H * z; if (y < vy0 - 24 || y > vy1 + 24) continue; ctx.beginPath(); ctx.moveTo(page.x, y); ctx.lineTo(page.x + page.w, y); ctx.stroke(); ctx.fillText(`Page ${n + 1}`, Math.min(page.x + page.w, P.W) - 16, y + 6); }
+      ctx.setLineDash([]);
+      const moving = drag && drag.kind === "move" ? new Set(screen.selection) : null;
+      drawInk(ctx, ink.strokes, z, P.ox, P.oy, moving);
+      if (moving) { ctx.save(); ctx.translate(drag.dx * z, drag.dy * z); drawInk(ctx, screen.selection, z, P.ox, P.oy); ctx.restore(); }
+      if (drag && drag.stroke) drawInk(ctx, [drag.stroke], z, P.ox, P.oy);
+      ctx.restore();
+    }
+    ctx.strokeStyle = "rgba(0,0,0,0.08)"; ctx.lineWidth = 1; ctx.strokeRect(page.x - 0.5, page.y - 0.5, page.w + 1, page.h + 1);
+    // The selection and the lasso in lavender.
+    if (screen.selection.length) {
+      const b = selectionBox(), [x0, y0] = toView(b[0] + (drag && drag.kind === "move" ? drag.dx : 0), b[1] + (drag && drag.kind === "move" ? drag.dy : 0));
+      ctx.strokeStyle = "#8F77EE"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.strokeRect(x0 - 6, y0 - 6, (b[2] - b[0]) * z + 12, (b[3] - b[1]) * z + 12); ctx.setLineDash([]);
+    }
+    if (drag && drag.kind === "lasso" && drag.poly.length > 1) {
+      ctx.strokeStyle = "#8F77EE"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath();
+      drag.poly.forEach(([x, y], i) => { const [vx, vy] = toView(x, y); i ? ctx.lineTo(vx, vy) : ctx.moveTo(vx, vy); }); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (screen.ruler) drawRuler(ctx, screen.ruler);
+    placeClue();
+  }
+  // The clue on the page (PracticeScreen.clueNote): a few words beside the highlighted step, or just
+  // below it when there's no room, never over the writing. ✕ folds it to a pin; it fades once the
+  // working changes.
+  function placeClue() {
+    const note = $("#practice-clue-note"), pin = $("#practice-clue-pin");
+    if (!note || !pin || !screen) return;
+    const b = screen.highlights[0];
+    if (!(run.level === "clue" && screen.helpShown && !screen.helpMessage && !screen.checking && b)) { note.hidden = true; pin.hidden = true; return; }
+    const z = P.zoom, x0 = b.x * z - P.ox, x1 = (b.x + b.w) * z - P.ox, y1 = (b.y + b.h) * z - P.oy, mid = (b.y + b.h / 2) * z - P.oy;
+    const trailing = practiceWide() && tools.hand === "left" ? 80 : 0;
+    const room = P.W - trailing - x1 - 24, beside = room >= 150, width = beside ? Math.min(220, room) : Math.min(220, P.W - 24);
+    if (screen.clueHidden) {
+      note.hidden = true; pin.hidden = false;
+      pin.style.left = Math.min(x1 + 4, P.W - trailing - 48) + "px"; pin.style.top = Math.max(mid - 22, 0) + "px";
+      return;
+    }
+    pin.hidden = true; note.hidden = false;
+    const clue = screen.q.hint || "";
+    if (note.dataset.text !== clue) {
+      note.dataset.text = clue;
+      note.setAttribute("aria-label", `Clue: ${clue}`);
+      note.innerHTML = `${ic("s-bulb")}<span>${esc(clue)}</span><button data-act="clueHide" aria-label="Hide clue">${ic("s-x")}</button>`;
+    }
+    note.style.maxWidth = width + "px";
+    note.style.left = (beside ? x1 + 14 : Math.min(Math.max(x0, 12), P.W - trailing - width - 12)) + "px";
+    note.style.top = (beside ? Math.max(mid - 18, 8) : y1 + 12) + "px";
+    note.style.opacity = paperInk().version === screen.helpVersion ? "1" : "0.45";
+  }
+  function drawRuler(ctx, r) {
+    ctx.save(); ctx.translate(r.cx, r.cy); ctx.rotate(r.angle);
+    const L = 2400, T = 64;
+    ctx.fillStyle = "rgba(60,60,70,0.42)"; ctx.fillRect(-L / 2, -T / 2, L, T);
+    ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = -L / 2; x <= L / 2; x += 10) { const long = Math.round(x) % 50 === 0; ctx.moveTo(x, -T / 2); ctx.lineTo(x, -T / 2 + (long ? 14 : 7)); ctx.moveTo(x, T / 2); ctx.lineTo(x, T / 2 - (long ? 14 : 7)); }
+    ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "600 13px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(`${Math.round(((-r.angle * 180 / Math.PI) % 180 + 180) % 180)}°`, 0, 0);
+    ctx.restore();
+  }
+  function thumb(canvas, ink, p) {
+    const ctx = canvas.getContext && canvas.getContext("2d"); if (!ctx) return;
+    const z = canvas.width / PAGE_W; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawInk(ctx, pageStrokes(ink, p), z, 0, p * PAGE_H * z);
+  }
+  // What a check reads: dark ink on white, no grid (CheckImageRenderer).
+  function pageImages(ink) {
+    const out = [];
+    for (let p = 0; p < ink.pages; p++) {
+      const strokes = pageStrokes(ink, p); if (!strokes.length) continue;
+      const c = document.createElement("canvas"); if (!c.getContext) continue;
+      c.width = PAGE_W; c.height = PAGE_H; const ctx = c.getContext("2d"); if (!ctx) continue;
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PAGE_W, PAGE_H); drawInk(ctx, strokes, 1, 0, p * PAGE_H);
+      try { out.push(c.toDataURL("image/png")); } catch (e) { /* no image */ }
+    }
+    return out;
+  }
+
+  // ---------- Overlays on the paper ----------
+  function selectionBox() { const s = screen.selection; return [Math.min(...s.map(t => t.box[0])), Math.min(...s.map(t => t.box[1])), Math.max(...s.map(t => t.box[2])), Math.max(...s.map(t => t.box[3]))]; }
+  function updateOverlays() {
+    if (!screen || !$("#paper")) return;
+    const ink = paperInk(), wide = practiceWide(), left = tools.hand === "left";
+    $("#paper-empty").hidden = !(ink.strokes.length === 0 && ink.pages === 1);
+    // Selection actions just above the selection, or below it.
+    const bar = $("#selbar");
+    if (screen.selection.length) {
+      bar.hidden = false;
+      bar.innerHTML = `<span class="count" id="selection-count">${screen.selection.length} selected</span><button class="dbtn" id="selection-copy" data-act="selCopy">${screen.justCopied ? "✓ Copied" : "Copy"}</button><button class="dbtn" id="selection-duplicate" data-act="selDuplicate">Duplicate</button><button class="dbtn" id="selection-delete" data-act="selDelete">Delete</button><button class="dbtn" id="selection-done" data-act="selDone">Done</button>`;
+      const b = selectionBox(), [x0, y0] = toView(b[0], b[1]), [x1, y1] = toView(b[2], b[3]);
+      const half = (bar.offsetWidth || 400) / 2, lead = wide && !left ? 80 : 0, trail = wide && left ? 80 : 0;
+      const lo = Math.min(lead + half, P.W / 2), hi = Math.max(lo, P.W - trail - half);
+      bar.style.left = Math.min(Math.max((x0 + x1) / 2, lo), hi) + "px";
+      bar.style.top = (y0 - 40 > 32 ? y0 - 40 : Math.min(y1 + 40, P.H - 32)) + "px";
+    } else bar.hidden = true;
+    const paste = $("#selection-paste");
+    paste.hidden = !(screen.selection.length === 0 && tools.selected === "lasso" && screen.clipboard && screen.pasteOffered);
+    paste.style.left = P.W / 2 + "px"; paste.style.top = (P.H - 36) + "px";
+    // Add page, below the last page when it's in view.
+    const footerY = sheetH(ink) * P.zoom - P.oy, fx = PAGE_W * P.zoom / 2 - P.ox, fy = footerY + FOOTER / 2;
+    const visible = footerY < P.H && footerY + FOOTER > 0;
+    const add = $("#sheet-add-page"), limit = $("#page-limit");
+    add.hidden = !(visible && ink.pages < MAX_PAGES); limit.hidden = !(visible && ink.pages >= MAX_PAGES);
+    [add, limit].forEach(el => { el.style.left = fx + "px"; el.style.top = fy + "px"; });
+    // Page and zoom controls.
+    const a = activePage(), last = a === ink.pages - 1;
+    $("#pz").innerHTML = `<span class="grp"><button class="lbtn" id="page-previous" data-act="prevPage" aria-label="Previous page" ${a === 0 ? "disabled" : ""}>${ic("s-chev-l")}</button>
+        <button class="lbtn num" id="page-number" data-act="pagesPanel" aria-label="Pages, page ${a + 1} of ${ink.pages}">${a + 1} / ${ink.pages}</button>
+        ${last ? `<button class="lbtn" id="page-add" data-act="addPage" aria-label="Add page" ${ink.pages < MAX_PAGES ? "" : "disabled"}>${ic("s-plus")}</button>` : `<button class="lbtn" id="page-next" data-act="nextPage" aria-label="Next page">${ic("s-chev-r")}</button>`}</span>
+      <span class="grow"></span><button class="lbtn" id="zoom-fit" data-act="fit" aria-label="Fit page width, ${Math.round(P.zoom * 100)}%">${ic("s-arrows")}</button>`;
+  }
+
+  // ---------- Input: one finger, pen or mouse writes; two fingers scroll and pinch ----------
+  const pointers = new Map();
+  let drag = null, gesture = null, holdTimer = null;
+  function viewPoint(e) { const r = P.canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  function onDown(e) {
+    if (e.target.closest("button, .rail, .selbar, .pz, .clue-note")) return;
+    if (e.button !== undefined && e.button > 0) return;
+    pointers.set(e.pointerId, viewPoint(e));
+    try { $("#paper").setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
+    if (pointers.size === 2) { cancelDrag(); startGesture(); return; }
+    if (pointers.size > 2) return;
+    beginTool(viewPoint(e));
+  }
+  function onMove(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, viewPoint(e));
+    if (gesture) { moveGesture(); return; }
+    if (drag) moveTool(viewPoint(e));
+  }
+  function onUp(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (gesture) { if (pointers.size < 2) { gesture = null; saveView(); updateOverlays(); } return; }
+    if (drag) endTool();
+  }
+  function onWheel(e) {
+    e.preventDefault();
+    if (e.ctrlKey) { const [x, y] = viewPoint(e); zoomTo(P.zoom * Math.exp(-e.deltaY / 200), x, y); return; }
+    P.ox += e.deltaX; P.oy += e.deltaY; clampOffset(); saveView(); updateOverlays(); draw();
+  }
+  function startGesture() {
+    const [a, b] = [...pointers.values()];
+    const onRuler = screen.ruler && insideRuler(a) && insideRuler(b);
+    gesture = { a, b, zoom: P.zoom, ox: P.ox, oy: P.oy, ruler: onRuler ? { ...screen.ruler, angle0: Math.atan2(b[1] - a[1], b[0] - a[0]) } : null };
+  }
+  function moveGesture() {
+    const [a, b] = [...pointers.values()]; if (!a || !b) return;
+    const g = gesture;
+    if (g.ruler) { const ang = Math.atan2(b[1] - a[1], b[0] - a[0]); screen.ruler.angle = g.ruler.angle + ang - g.ruler.angle0; screen.ruler.cx = (a[0] + b[0]) / 2; screen.ruler.cy = (a[1] + b[1]) / 2; draw(); return; }
+    const d0 = Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) || 1, d1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const m0 = [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2], m1 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const z = Math.min(Math.max(g.zoom * d1 / d0, Math.min(0.75, fittedZoom())), ZOOM_MAX);
+    const sx = (m0[0] + g.ox) / g.zoom, sy = (m0[1] + g.oy) / g.zoom;
+    P.zoom = Math.abs(z - 1) < 0.04 ? 1 : z; P.ox = sx * P.zoom - m1[0]; P.oy = sy * P.zoom - m1[1];
+    clampOffset(); draw();
+  }
+  function insideRuler([x, y]) { const r = screen.ruler; if (!r) return false; const dx = x - r.cx, dy = y - r.cy, c = Math.cos(-r.angle), s = Math.sin(-r.angle); return Math.abs(dx * s + dy * c) <= 32; }
+  function rulerEdge(vp) {
+    const r = screen.ruler; if (!r) return null;
+    const dx = vp[0] - r.cx, dy = vp[1] - r.cy, nx = -Math.sin(r.angle), ny = Math.cos(r.angle), d = dx * nx + dy * ny;
+    if (Math.abs(d) < 32 || Math.abs(d) > 60) return null;
+    const side = d > 0 ? 32 : -32;
+    return { px: r.cx + nx * side, py: r.cy + ny * side, ux: Math.cos(r.angle), uy: Math.sin(r.angle) };
+  }
+  const project = (edge, [x, y]) => { const t = (x - edge.px) * edge.ux + (y - edge.py) * edge.uy; return [edge.px + edge.ux * t, edge.py + edge.uy * t]; };
+  function cancelDrag() { clearTimeout(holdTimer); if (drag && drag.kind === "erase" && drag.before) { paperInk().strokes = drag.before; } drag = null; draw(); }
+
+  function beginTool(vp) {
+    closeLayer();
+    const ink = paperInk(), t = tools.selected, sp = toSheet(...vp);
+    if (screen.ruler && insideRuler(vp)) { drag = { kind: "ruler", start: vp, cx: screen.ruler.cx, cy: screen.ruler.cy }; return; }
+    if (t === "pen" || t === "highlighter") {
+      const edge = rulerEdge(vp);
+      const pt = edge ? toSheet(...project(edge, vp)) : sp;
+      drag = { kind: "ink", edge, stroke: makeStroke(t, colourOf(t)[2], tools[t].mm * PT_PER_MM, [pt]), last: vp, lastMove: Date.now() };
+      armHold();
+    } else if (t === "eraser") {
+      drag = { kind: "erase", before: ink.strokes, last: sp, changed: false };
+      eraseAlong(sp, sp);
+    } else if (t === "lasso") {
+      const b = screen.selection.length ? selectionBox() : null;
+      if (b && sp[0] >= b[0] - 12 && sp[0] <= b[2] + 12 && sp[1] >= b[1] - 12 && sp[1] <= b[3] + 12) { drag = { kind: "move", start: sp, dx: 0, dy: 0 }; return; }
+      screen.selection = []; screen.pasteOffered = false; updateOverlays();
+      drag = { kind: "lasso", poly: [sp] };
+    }
+    draw();
+  }
+  function moveTool(vp) {
+    const sp = toSheet(...vp);
+    if (drag.kind === "ruler") { screen.ruler.cx = drag.cx + vp[0] - drag.start[0]; screen.ruler.cy = drag.cy + vp[1] - drag.start[1]; draw(); return; }
+    if (drag.kind === "ink") {
+      if (Math.hypot(vp[0] - drag.last[0], vp[1] - drag.last[1]) < 0.8) return;
+      drag.last = vp;
+      if (drag.shape === "line") { const pts = drag.stroke.pts; drag.stroke = makeStroke(drag.stroke.tool, drag.stroke.color, drag.stroke.width, lineTo(pts[0], sp)); draw(); return; }
+      if (drag.shape) return;
+      const pt = drag.edge ? toSheet(...project(drag.edge, vp)) : sp;
+      drag.stroke.pts.push(pt); drag.stroke.box = boxOf(drag.stroke.pts);
+      drag.lastMove = Date.now(); armHold(); draw();
+    } else if (drag.kind === "erase") { eraseAlong(drag.last, sp); drag.last = sp; }
+    else if (drag.kind === "lasso") { drag.poly.push(sp); draw(); }
+    else if (drag.kind === "move") { drag.dx = sp[0] - drag.start[0]; drag.dy = sp[1] - drag.start[1]; draw(); updateOverlays(); }
+  }
+  function endTool() {
+    clearTimeout(holdTimer);
+    const d = drag, ink = paperInk(); drag = null;
+    if (d.kind === "ink") {
+      const st = d.stroke; st.pts = resample(st.pts); st.box = boxOf(st.pts);
+      commit(ink, [...ink.strokes, st]);
+    } else if (d.kind === "erase") {
+      if (d.changed) { const after = ink.strokes; ink.strokes = d.before; commit(ink, after); }
+      if (tools.returnAfter && tools.selected === "eraser") { selectTool(tools.previous === "eraser" ? "pen" : tools.previous); refreshRail(); }
+    } else if (d.kind === "lasso") {
+      const poly = d.poly;
+      if (poly.length > 2) screen.selection = ink.strokes.filter(st => st.pts.filter(p => inPoly(p, poly)).length >= st.pts.length * 0.5);
+      updateOverlays();
+    } else if (d.kind === "move") {
+      if (Math.abs(d.dx) + Math.abs(d.dy) > 0.5) {
+        const moved = new Map(screen.selection.map(st => [st, shiftStroke(st, d.dx, d.dy)]));
+        commit(ink, ink.strokes.map(st => moved.get(st) || st));
+        screen.selection = [...moved.values()];
+      }
+      updateOverlays();
+    }
+    draw();
+  }
+  function inPoly([x, y], poly) { let inside = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside; } return inside; }
+  function eraseAlong(a, b) {
+    const ink = paperInk(), r = tools.eraserMM * PT_PER_MM / 2;
+    const segBox = [Math.min(a[0], b[0]) - r, Math.min(a[1], b[1]) - r, Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r];
+    let any = false; const out = [];
+    for (const st of ink.strokes) {
+      const rr = r + st.width / 2, bx = st.box;
+      if (bx[2] < segBox[0] - rr || bx[0] > segBox[2] + rr || bx[3] < segBox[1] - rr || bx[1] > segBox[3] + rr) { out.push(st); continue; }
+      let run = [], hit = false; const pieces = [];
+      for (const p of st.pts) { if (distSeg(p, a, b) <= rr) { hit = true; if (run.length) pieces.push(run); run = []; } else run.push(p); }
+      if (!hit) { out.push(st); continue; }
+      any = true; if (run.length) pieces.push(run);
+      for (const pc of pieces) out.push(makeStroke(st.tool, st.color, st.width, pc));
+    }
+    if (any) { ink.strokes = out; drag.changed = true; screen.selection = []; draw(); }
+  }
+  function distSeg([px, py], [ax, ay], [bx, by]) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0; return Math.hypot(px - ax - t * dx, py - ay - t * dy); }
+
+  // Draw and hold: a held line, rectangle or ellipse is neatened, landing on the grid when snapping.
+  function armHold() {
+    clearTimeout(holdTimer);
+    holdTimer = later(() => { if (drag && drag.kind === "ink" && !drag.shape && !drag.edge && Date.now() - drag.lastMove >= 550) neaten(); }, 600);
+  }
+  const gridPoint = ([x, y]) => tools.snap ? [Math.min(Math.max(COL0 + Math.round((x - COL0) / GRID) * GRID, COL0), COL0 + Math.floor((PAGE_W - COL0) / GRID) * GRID), ROW0 + Math.max(0, Math.round((y - ROW0) / GRID)) * GRID] : [x, y];
+  const lineTo = (a, b) => resample([gridPoint(a), gridPoint(b)], 2);
+  function neaten() {
+    const st = drag.stroke, pts = st.pts; if (pts.length < 6) return;
+    let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (len < 24) return;
+    const first = pts[0], last = pts[pts.length - 1], chord = Math.hypot(last[0] - first[0], last[1] - first[1]);
+    let shaped = null, kind = null;
+    if (chord > 0.85 * len) { shaped = lineTo(first, last); kind = "line"; }
+    else if (chord < 0.22 * len) {
+      const [x0, y0, x1, y1] = boxOf(pts), w = x1 - x0, h = y1 - y0, m = Math.min(w, h);
+      if (m < 10) return;
+      const edgeDist = pts.reduce((a, [x, y]) => a + Math.min(Math.abs(x - x0), Math.abs(x - x1), Math.abs(y - y0), Math.abs(y - y1)), 0) / pts.length;
+      if (edgeDist / m < 0.08) { const [a0, b0] = gridPoint([x0, y0]), [a1, b1] = gridPoint([x1, y1]); shaped = resample([[a0, b0], [a1, b0], [a1, b1], [a0, b1], [a0, b0]], 2); kind = "rect"; }
+      else { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; shaped = []; for (let k = 0; k <= 72; k++) { const t = k / 72 * Math.PI * 2; shaped.push([cx + Math.cos(t) * w / 2, cy + Math.sin(t) * h / 2]); } kind = "ellipse"; }
+    }
+    if (!shaped) return;
+    drag.stroke = makeStroke(st.tool, st.color, st.width, shaped); drag.shape = kind; draw();
+  }
+
+  // ---------- Sample working on question 4: a student's slip with units ----------
+  function sampleWorking() {
+    const E = (cx, cy, rx, ry) => Array.from({ length: 25 }, (_, k) => { const t = -Math.PI / 2 + k / 24 * Math.PI * 2; return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]; });
+    const G = {
+      "Δ": [6, [[3, 0], [0, 10], [6, 10], [3, 0]]], "V": [6, [[0, 0], [3, 10], [6, 0]]],
+      "U": [6, [[0, 0], [0, 7], [0.6, 9], [2, 10], [4, 10], [5.4, 9], [6, 7], [6, 0]]], "W": [8, [[0, 0], [2, 10], [4, 3], [6, 10], [8, 0]]],
+      "L": [5, [[0, 0], [0, 10], [5, 10]]], "Q": [6, E(3, 5, 3, 5), [[3.6, 7.4], [6.4, 10.6]]],
+      "J": [4.5, [[4.5, 0], [4.5, 7.8], [3.6, 9.7], [2, 10], [0.6, 9.4], [0, 8.2]]], "k": [4.5, [[0, 0], [0, 10]], [[4.2, 4.4], [0.2, 7.6], [4.5, 10]]],
+      "p": [5, [[0, 4], [0, 13.5]], E(2.4, 7, 2.4, 3)], "0": [5, E(2.5, 5, 2.5, 5)], "1": [3, [[0.5, 2], [2.5, 0], [2.5, 10]]],
+      "2": [5, [[0.3, 2.4], [1.2, 0.6], [2.6, 0], [4, 0.5], [4.8, 2], [4.4, 3.8], [0, 10], [5, 10]]],
+      "3": [5, [[0.4, 1.2], [1.8, 0.1], [3.4, 0], [4.6, 1], [4.6, 2.9], [3.4, 4.4], [1.8, 4.8], [3.4, 4.9], [4.8, 5.9], [5, 7.8], [4, 9.5], [2.4, 10], [0.3, 9.2]]],
+      "4": [5.5, [[4, 10], [4, 0], [0, 7], [5.5, 7]]], "5": [5, [[4.8, 0], [1, 0], [0.6, 4.4], [2.4, 3.9], [4.2, 4.6], [5, 6.8], [4.4, 9.2], [2.6, 10], [0.4, 9.2]]],
+      "8": [5, E(2.5, 2.4, 2.1, 2.4), E(2.5, 7.4, 2.5, 2.6)], "9": [5, E(2.4, 3, 2.3, 3), [[4.7, 3], [4.6, 7], [3.6, 9.4], [2, 10], [0.6, 9.4]]],
+      "=": [5, [[0, 3.9], [5, 3.9]], [[0, 6.7], [5, 6.7]]], "-": [4, [[0.4, 5.6], [3.6, 5.6]]], "×": [4.5, [[0.3, 3.2], [4.2, 8]], [[4.2, 3.2], [0.3, 8]]],
+      ".": [1.5, [[0.5, 9.5], [0.8, 10]]], " ": [2.2]
+    };
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+    const S = 2.1, lines = ["ΔV = 5.0 - 2.0 = 3.0 L", "W = pΔV", "W = 150 × 3.0 = 450 kJ", "ΔU = Q - W", "ΔU = 800 - 450 000 = -449 200 J"];
+    const out = [];
+    lines.forEach((text, i) => {
+      const base = ROW0 + GRID * (3 + 2 * i) - 3 + rnd() * 2; let x = COL0 + 2 * GRID;
+      for (const ch of text) {
+        const g = G[ch]; if (!g) { x += 6 * S; continue; }
+        const dy = rnd() * 0.6, dx = rnd() * 0.4;
+        for (const s of g.slice(1)) out.push(makeStroke("pen", "#111111", 0.5 * PT_PER_MM, resample(s.map(([gx, gy]) => [x + (gx + dx + (10 - gy) * 0.14 + rnd() * 0.18) * S, base + (gy - 10 + dy + rnd() * 0.18) * S]))));
+        x += (g[0] + 1.7 + rnd() * 0.4) * S;
+      }
+    });
+    return out;
+  }
+
+  addEventListener("resize", () => { if (practising) { const wasWide = $("#practice .p-body.wide") != null; if (wasWide !== practiceWide()) renderPractice(); } });
+
+  // Start where the address points, as the app starts on Your units.
+  const startKey = location.hash.slice(1);
+  if (startKey === "practice") { practising = true; render(); }
+  else { place = parsePlace(startKey || "home"); if (place.name === "finished" || place.name === "entry") place = { name: "home" }; render(); }
+})();
+</script>
+</body></html>
