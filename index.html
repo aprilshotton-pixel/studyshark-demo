@@ -683,7 +683,7 @@ svg.ic { width: 1.1em; height: 1.1em; flex: none; }
           <div class="card vstack" style="gap:4px"><span class="cap">This week</span><span><span class="stat-big">${u.week.questions}</span> <span class="body14" style="color:var(--secondary)">questions</span></span><span class="cap">on ${u.week.days} of 7 days</span></div>
           <button class="card vstack" style="gap:4px" id="home-gaps" data-act="go" data-arg="unit/${u.id}/gaps"><span class="cap">Gaps to close</span><span><span class="stat-big">${u.gaps.length}</span> <span class="body14" style="color:var(--secondary)">${u.gaps.length === 1 ? "step" : "steps"}</span></span><span class="cap" style="color:var(--accent);font-weight:500">See gaps ›</span></button>
         </div></div>
-      <div class="hstack" style="align-items:baseline;padding-top:6px"><h2 class="sec grow" style="padding:0" id="home-units">Your units</h2><button class="btn compact" id="home-add-unit" data-act="upgrade">${ic("s-plus")}Add a unit</button></div>
+      <div class="hstack" style="align-items:baseline;padding-top:6px"><h2 class="sec grow" style="padding:0" id="home-units">Your units</h2><button class="btn compact" id="home-add-unit" data-act="go" data-arg="newUnit">${ic("s-plus")}Add a unit</button></div>
       <div class="unit-grid">${UNITS.map(unitCard).join("")}</div></div>`;
   };
 
@@ -798,6 +798,7 @@ svg.ic { width: 1.1em; height: 1.1em; flex: none; }
   };
 
   // One unit is free; adding another asks first (UnitAllowanceSheet, Figma 8:82875, 8:82970).
+  // Hidden for now: Add a unit goes straight to the form (owner, 27 November 2026).
   function upgradeSheet() {
     openSheet("Need another unit?", `<div class="vstack" style="gap:18px">
       <span style="color:var(--accent);display:grid">${ic("s-folder-plus")}</span>
